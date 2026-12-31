@@ -124,6 +124,7 @@ import com.example.ui.theme.OddsNumberTextStyle
 @Composable
 fun MonBetScreen(
     viewModel: MonBetViewModel,
+    onSignOut: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -161,12 +162,12 @@ fun MonBetScreen(
         return
     }
 
-    val feedbackText = uiState.feedbackMessageRes?.let { resId ->
+    val feedbackText = uiState.feedbackMessageText ?: uiState.feedbackMessageRes?.let { resId ->
         val arg = uiState.feedbackArg
         if (arg != null) stringResource(resId, arg) else stringResource(resId)
     }
 
-    LaunchedEffect(uiState.feedbackMessageRes, uiState.feedbackArg, uiState.isSlipSheetOpen) {
+    LaunchedEffect(uiState.feedbackMessageText, uiState.feedbackMessageRes, uiState.feedbackArg, uiState.isSlipSheetOpen) {
         if (!uiState.isSlipSheetOpen && feedbackText != null) {
             snackbarHostState.showSnackbar(feedbackText)
             viewModel.clearFeedbackMessage()
@@ -260,8 +261,9 @@ fun MonBetScreen(
 
                             AppTab.REFERRAL -> ReferralScreen(
                                 uiState = uiState,
-                                onOpenAuth = viewModel::openAuthModal,
-                                onLogout = viewModel::logoutDemoAccount,
+                                onOpenCountryPicker = { viewModel.openCountryPicker(forAuth = false) },
+                                onSavePhoneNumber = viewModel::savePhoneNumber,
+                                onLogout = onSignOut,
                                 onApplyPromo = { raw ->
                                     val applied = viewModel.applyPromoCodeToProfile(raw)
                                     viewModel.showToastMessage(
@@ -270,7 +272,6 @@ fun MonBetScreen(
                                     )
                                     applied
                                 },
-                                onCheckSupabase = { viewModel.checkSupabaseConnection(silent = false) },
                                 onRefreshWorldOdds = { viewModel.refreshWorldOdds(silent = false) },
                                 onOpenSettings = viewModel::openSettings,
                                 onCopiedFeedback = { msgRes ->
@@ -313,18 +314,7 @@ fun MonBetScreen(
         }
     }
 
-    uiState.authModalMode?.let { mode ->
-        DemoAuthDialog(
-            mode = mode,
-            selectedCountryIso = uiState.selectedCountryIso,
-            initialPromoCode = uiState.userProfile.usedPromoCode,
-            lockedOutSeconds = uiState.authLockedOutSeconds,
-            isSubmitting = uiState.isAuthSubmitting,
-            onOpenCountryPicker = { viewModel.openCountryPicker(forAuth = true) },
-            onSubmitAuth = viewModel::completeDemoAuth,
-            onDismiss = viewModel::closeAuthModal
-        )
-    }
+    // Auth is handled by FirebaseAuthScreen (Google Sign-In via Credential Manager).
 
     if (uiState.isCountryPickerOpen) {
         CountryPickerDialog(

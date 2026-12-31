@@ -58,7 +58,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.data.SupabaseConnectionState
 import com.example.data.WorldOddsStatus
 import com.example.model.DemoAuthMode
 import com.example.model.MonBetUiState
@@ -70,10 +69,10 @@ import com.example.ui.theme.OddsNumberTextStyle
 @Composable
 fun ReferralScreen(
     uiState: MonBetUiState,
-    onOpenAuth: (DemoAuthMode) -> Unit,
+    onOpenCountryPicker: () -> Unit,
+    onSavePhoneNumber: (String) -> Unit,
     onLogout: () -> Unit,
     onApplyPromo: (String) -> Boolean,
-    onCheckSupabase: () -> Unit,
     onRefreshWorldOdds: () -> Unit,
     onOpenSettings: () -> Unit,
     onCopiedFeedback: (Int) -> Unit,
@@ -88,6 +87,7 @@ fun ReferralScreen(
         profile.referralLink
     )
     var promoField by remember { mutableStateOf("") }
+    var phoneField by remember(profile.phoneNumber) { mutableStateOf(profile.phoneNumber) }
 
     LazyColumn(
         modifier = modifier
@@ -105,83 +105,165 @@ fun ReferralScreen(
                 border = BorderStroke(1.dp, colors.cardBorder)
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
-                    if (profile.isRegistered) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(colors.headerContainer),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(CircleShape)
-                                    .background(colors.headerContainer),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(text = profile.country.flagEmoji, fontSize = 24.sp)
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = stringResource(R.string.referral_account_title),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = profile.formattedFullPhone,
-                                    style = OddsNumberTextStyle.copy(fontSize = 14.sp),
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Text(
-                                    text = profile.country.nameFr,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = colors.accentLime.copy(alpha = 0.28f)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.VerifiedUser,
-                                        contentDescription = null,
-                                        tint = ForestGreen,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = stringResource(R.string.badge_18_plus),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Black,
-                                        color = ForestGreen
-                                    )
-                                }
-                            }
+                            Text(text = profile.country.flagEmoji, fontSize = 24.sp)
                         }
-
-                        if (profile.usedPromoCode.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = colors.chipUnselectedBg,
-                                border = BorderStroke(1.dp, colors.cardBorder),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = uiState.cloudUserDisplayName.ifBlank {
+                                    stringResource(R.string.referral_account_title)
+                                },
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (uiState.cloudUserEmail.isNotBlank()) {
                                 Text(
-                                    text = stringResource(R.string.referral_used_code_label, profile.usedPromoCode),
+                                    text = uiState.cloudUserEmail,
                                     style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(10.dp)
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Text(
+                                text = if (profile.phoneNumber.isNotBlank()) {
+                                    "${profile.formattedFullPhone} • ${profile.country.nameFr}"
+                                } else {
+                                    profile.country.nameFr
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = colors.accentLime.copy(alpha = 0.28f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.VerifiedUser,
+                                    contentDescription = null,
+                                    tint = ForestGreen,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = stringResource(R.string.badge_18_plus),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Black,
+                                    color = ForestGreen
                                 )
                             }
                         }
+                    }
 
-                        Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
+                    // Phone & country editor synced to Firebase profile
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedButton(
+                            onClick = onOpenCountryPicker,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .heightIn(min = 52.dp)
+                                .testTag("referral_country_picker_btn")
+                        ) {
+                            Text(
+                                text = "${profile.country.flagEmoji} ${profile.country.dialCode}",
+                                style = OddsNumberTextStyle.copy(fontSize = 13.sp)
+                            )
+                        }
+                        OutlinedTextField(
+                            value = phoneField,
+                            onValueChange = { phoneField = it.filter { ch -> ch.isDigit() }.take(15) },
+                            placeholder = { Text(stringResource(R.string.auth_phone_placeholder)) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("referral_phone_input")
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Button(
+                        onClick = { onSavePhoneNumber(phoneField) },
+                        enabled = phoneField.length >= 6 && phoneField != profile.phoneNumber,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colors.headerContainer,
+                            contentColor = colors.accentLime
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("referral_save_phone_btn")
+                    ) {
+                        Text(text = stringResource(R.string.firebase_phone_save_btn))
+                    }
+
+                    if (profile.usedPromoCode.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = colors.chipUnselectedBg,
+                            border = BorderStroke(1.dp, colors.cardBorder),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = stringResource(R.string.referral_used_code_label, profile.usedPromoCode),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(10.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = onOpenSettings,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("referral_open_settings_btn")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Settings,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.settings_open_btn),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                         OutlinedButton(
                             onClick = onLogout,
                             shape = RoundedCornerShape(10.dp),
@@ -195,74 +277,8 @@ fun ReferralScreen(
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(text = stringResource(R.string.action_logout))
+                            Text(text = stringResource(R.string.action_logout), maxLines = 1)
                         }
-                    } else {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(CircleShape)
-                                    .background(colors.chipUnselectedBg),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Person,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(26.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = stringResource(R.string.referral_not_registered_title),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = stringResource(R.string.referral_not_registered_body),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(14.dp))
-                        Button(
-                            onClick = { onOpenAuth(DemoAuthMode.REGISTER) },
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = colors.accentLime,
-                                contentColor = colors.onAccentLime
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .testTag("referral_register_cta")
-                        ) {
-                            Text(
-                                text = stringResource(R.string.modal_register_title),
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-                    OutlinedButton(
-                        onClick = onOpenSettings,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("referral_open_settings_btn")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Settings,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(text = stringResource(R.string.settings_open_btn))
                     }
                 }
             }
@@ -539,26 +555,25 @@ fun ReferralScreen(
             }
         }
 
-        // Supabase connection status & GitHub architecture notice
+        // Firebase Cloud real-time sync status card
         item(key = "hosting_card") {
-            val status = uiState.supabaseStatus
-            val statusLabel = when (status) {
-                is SupabaseConnectionState.NotConfigured -> stringResource(R.string.supabase_status_not_configured)
-                is SupabaseConnectionState.Checking -> stringResource(R.string.supabase_status_checking)
-                is SupabaseConnectionState.Connected -> stringResource(R.string.supabase_status_connected, status.matchCount)
-                is SupabaseConnectionState.Error -> status.message
+            val isSynced = uiState.isCloudAccountSynced
+            val hasError = !uiState.cloudSyncError.isNullOrBlank()
+            val statusLabel = when {
+                hasError -> stringResource(R.string.firebase_status_error)
+                isSynced -> stringResource(R.string.firebase_status_connected)
+                else -> stringResource(R.string.firebase_status_syncing)
             }
-            val isConnected = status is SupabaseConnectionState.Connected
 
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("supabase_status_card"),
+                    .testTag("firebase_status_card"),
                 shape = RoundedCornerShape(16.dp),
-                color = if (isConnected) colors.chipUnselectedBg else colors.noticeBg,
+                color = if (isSynced && !hasError) colors.chipUnselectedBg else colors.noticeBg,
                 border = BorderStroke(
                     1.dp,
-                    if (isConnected) MaterialTheme.colorScheme.secondary else colors.noticeBorder
+                    if (isSynced && !hasError) MaterialTheme.colorScheme.secondary else colors.noticeBorder
                 )
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
@@ -566,54 +581,57 @@ fun ReferralScreen(
                         Icon(
                             imageVector = Icons.Rounded.CloudQueue,
                             contentDescription = null,
-                            tint = if (isConnected) MaterialTheme.colorScheme.secondary else colors.noticeText,
+                            tint = if (isSynced && !hasError) MaterialTheme.colorScheme.secondary else colors.noticeText,
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
                             Text(
-                                text = stringResource(R.string.hosting_title),
+                                text = stringResource(R.string.firebase_status_title),
                                 style = MaterialTheme.typography.titleSmall,
-                                color = if (isConnected) MaterialTheme.colorScheme.onSurface else colors.noticeText
+                                color = if (isSynced && !hasError) MaterialTheme.colorScheme.onSurface else colors.noticeText
                             )
                             Spacer(modifier = Modifier.height(3.dp))
                             Text(
                                 text = statusLabel,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isConnected) MaterialTheme.colorScheme.primary else colors.noticeText
+                                color = if (isSynced && !hasError) MaterialTheme.colorScheme.primary else colors.noticeText
                             )
+                            if (uiState.cloudUserEmail.isNotBlank()) {
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = stringResource(R.string.firebase_account_label, uiState.cloudUserEmail),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            uiState.cloudSyncError?.let { err ->
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = err,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = stringResource(
-                                    if (uiState.isCloudAccountSynced) R.string.supabase_cloud_account_synced
-                                    else R.string.supabase_cloud_account_local
-                                ),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (uiState.isCloudAccountSynced) MaterialTheme.colorScheme.secondary
-                                else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = stringResource(R.string.hosting_body),
+                                text = stringResource(R.string.firebase_status_body),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (isConnected) MaterialTheme.colorScheme.onSurfaceVariant else colors.noticeText
+                                color = if (isSynced && !hasError) MaterialTheme.colorScheme.onSurfaceVariant else colors.noticeText
                             )
                         }
                     }
-                    if (status !is SupabaseConnectionState.NotConfigured) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        OutlinedButton(
-                            onClick = onCheckSupabase,
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .testTag("test_supabase_btn")
-                        ) {
-                            Text(text = stringResource(R.string.supabase_btn_test))
-                        }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = onLogout,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("firebase_sign_out_btn")
+                    ) {
+                        Text(text = stringResource(R.string.firebase_sign_out_btn))
                     }
                 }
             }

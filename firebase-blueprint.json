@@ -1,0 +1,218 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile, country/phone preferences, referral metadata, and demo balances.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this profile document."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Optional Google display name."
+        },
+        "email": {
+          "type": "string",
+          "description": "Optional Google account email (strictly owner-private)."
+        },
+        "countryIso": {
+          "type": "string",
+          "description": "Selected ISO 3166-1 alpha-2 country code."
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "User Mobile Money phone number digits (owner-private)."
+        },
+        "usedPromoCode": {
+          "type": "string",
+          "description": "Applied referral/promo code if any."
+        },
+        "personalReferralCode": {
+          "type": "string",
+          "description": "User personal shareable referral code."
+        },
+        "invitedCount": {
+          "type": "integer",
+          "description": "Count of simulated referrals."
+        },
+        "selectedCurrency": {
+          "type": "string",
+          "enum": ["CDF", "USD"],
+          "description": "Active display currency."
+        },
+        "balanceCdf": {
+          "type": "number",
+          "description": "Simulated primary balance in CDF."
+        },
+        "balanceUsd": {
+          "type": "number",
+          "description": "Simulated primary balance in USD."
+        },
+        "bonusBalanceCdf": {
+          "type": "number",
+          "description": "Simulated referral bonus balance in CDF."
+        },
+        "bonusBalanceUsd": {
+          "type": "number",
+          "description": "Simulated referral bonus balance in USD."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (must submit FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp (must submit FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "countryIso",
+        "phoneNumber",
+        "usedPromoCode",
+        "personalReferralCode",
+        "invitedCount",
+        "selectedCurrency",
+        "balanceCdf",
+        "balanceUsd",
+        "bonusBalanceCdf",
+        "bonusBalanceUsd",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BetTicket": {
+      "title": "BetTicket",
+      "description": "Simulated sportsbook or jackpot bet ticket belonging to a user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this ticket."
+        },
+        "ticketCode": {
+          "type": "string",
+          "description": "Human-readable ticket reference code."
+        },
+        "createdAtLabel": {
+          "type": "string",
+          "description": "Formatted display timestamp."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "WON", "LOST", "CASHED_OUT"],
+          "description": "Ticket lifecycle status; WON/LOST/CASHED_OUT are terminal."
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["CDF", "USD"],
+          "description": "Currency used for this ticket."
+        },
+        "stakeAmount": {
+          "type": "number",
+          "description": "Wagered demo stake amount."
+        },
+        "combinedOdds": {
+          "type": "number",
+          "description": "Product of selected odds."
+        },
+        "potentialGain": {
+          "type": "number",
+          "description": "Maximum potential simulated payout."
+        },
+        "picksSummary": {
+          "type": "array",
+          "description": "Bounded list (1-20) of formatted selection labels."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (must submit FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp (must submit FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "ticketCode",
+        "createdAtLabel",
+        "status",
+        "currency",
+        "stakeAmount",
+        "combinedOdds",
+        "potentialGain",
+        "picksSummary",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WalletTransaction": {
+      "title": "WalletTransaction",
+      "description": "Append-only ledger entry for simulated deposits, withdrawals, bets, wins, bonuses, and cash-outs.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this transaction."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["DEPOSIT", "WITHDRAW", "BONUS", "BET_SIMULATION", "WIN_SIMULATION", "CASH_OUT"],
+          "description": "Operation category."
+        },
+        "label": {
+          "type": "string",
+          "description": "Human-readable transaction summary."
+        },
+        "amount": {
+          "type": "number",
+          "description": "Positive transaction amount."
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["CDF", "USD"],
+          "description": "Transaction currency."
+        },
+        "timestampLabel": {
+          "type": "string",
+          "description": "Formatted clock label."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (must submit FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "type",
+        "label",
+        "amount",
+        "currency",
+        "timestampLabel",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private per-user profile, referral metadata, and demo balances."
+    },
+    "/users/{userId}/tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/BetTicket" },
+      "description": "Private per-user bet tickets with terminal state locking."
+    },
+    "/users/{userId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/WalletTransaction" },
+      "description": "Private per-user append-only wallet transaction history."
+    }
+  }
+}

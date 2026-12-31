@@ -331,6 +331,9 @@ data class MonBetUiState(
     val walletFormResetCount: Int = 0,
     val hasLocalAccountPassword: Boolean = false,
     val isCloudAccountSynced: Boolean = false,
+    val cloudUserEmail: String = "",
+    val cloudUserDisplayName: String = "",
+    val cloudSyncError: String? = null,
     val isAuthSubmitting: Boolean = false,
     val authLockedOutSeconds: Int = 0,
     val authRemainingAttempts: Int = 5,
@@ -355,10 +358,10 @@ data class MonBetUiState(
     val betHistory: List<BetTicketRecord> = emptyList(),
     val historyFilter: BetHistoryFilter = BetHistoryFilter.ALL,
     val simulationResult: SimulationResult? = null,
-    val supabaseStatus: com.example.data.SupabaseConnectionState = com.example.data.SupabaseConnectionState.NotConfigured,
     val worldOddsStatus: com.example.data.WorldOddsStatus = com.example.data.WorldOddsStatus.NotConfigured,
     @StringRes val feedbackMessageRes: Int? = null,
-    val feedbackArg: String? = null
+    val feedbackArg: String? = null,
+    val feedbackMessageText: String? = null
 ) {
     val selectedCountry: CountryInfo
         get() = CountryDirectory.findByIso(selectedCountryIso)

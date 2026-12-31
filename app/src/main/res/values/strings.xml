@@ -462,6 +462,22 @@
     <string name="supabase_auth_register_ok">Compte créé et connecté au serveur Supabase !</string>
     <string name="supabase_auth_login_ok">Connecté à Supabase — Historique et soldes synchronisés.</string>
 
+    <!-- Firebase Cloud & Google Sign-In -->
+    <string name="firebase_auth_title">Connexion sécurisée</string>
+    <string name="firebase_auth_subtitle">Connectez-vous avec votre compte Google pour sauvegarder et synchroniser vos paris, soldes et historique sur le serveur Firebase.</string>
+    <string name="firebase_auth_bullet_sync">Synchronisation cloud en temps réel multi-appareils</string>
+    <string name="firebase_auth_bullet_security">Isolation stricte de vos données et accès sécurisé</string>
+    <string name="firebase_google_sign_in_btn">Continuer avec Google</string>
+    <string name="firebase_status_title">Serveur Firebase Cloud</string>
+    <string name="firebase_status_connected">Connecté en temps réel</string>
+    <string name="firebase_status_syncing">Synchronisation en cours…</string>
+    <string name="firebase_status_error">Erreur de synchronisation cloud</string>
+    <string name="firebase_status_body">Vos profils, soldes fictifs, tickets de paris, opérations de caisse et cash-outs sont automatiquement synchronisés sur Firebase Firestore et isolés par compte Google.</string>
+    <string name="firebase_account_label">Compte Google : %1$s</string>
+    <string name="firebase_sign_out_btn">Se déconnecter</string>
+    <string name="firebase_phone_save_btn">Enregistrer le numéro</string>
+    <string name="firebase_phone_saved_toast">Numéro &amp; pays synchronisés sur Firebase.</string>
+
     <!-- Footer -->
     <string name="footer_legal">© 2026 MON BET — Prototype de démonstration indépendant. Strictement interdit aux moins de 18 ans. Jouez de manière responsable.</string>
 </resources>

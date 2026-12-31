@@ -101,11 +101,7 @@ fun TopBrandBar(
                             selectedCurrency = selectedCurrency,
                             onCurrencySelected = onCurrencySelected
                         )
-                        if (userProfile.isRegistered) {
-                            ProfileChip(profile = userProfile, onClick = onOpenProfile)
-                        } else {
-                            AuthButtons(onOpenAuth = onOpenAuth, fillWidth = false)
-                        }
+                        ProfileChip(profile = userProfile, onClick = onOpenProfile)
                         IconButton(
                             onClick = onOpenSettings,
                             modifier = Modifier.testTag("settings_button")
@@ -119,41 +115,31 @@ fun TopBrandBar(
                     }
                 }
             } else {
-                Column(
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
+                    BrandLogo()
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        BrandLogo()
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        CurrencyDropdownChip(
+                            selectedCurrency = selectedCurrency,
+                            onCurrencySelected = onCurrencySelected
+                        )
+                        ProfileChip(profile = userProfile, onClick = onOpenProfile)
+                        IconButton(
+                            onClick = onOpenSettings,
+                            modifier = Modifier.testTag("settings_button")
                         ) {
-                            CurrencyDropdownChip(
-                                selectedCurrency = selectedCurrency,
-                                onCurrencySelected = onCurrencySelected
+                            Icon(
+                                imageVector = Icons.Rounded.Settings,
+                                contentDescription = stringResource(R.string.cd_open_settings),
+                                tint = colors.onHeader
                             )
-                            if (userProfile.isRegistered) {
-                                ProfileChip(profile = userProfile, onClick = onOpenProfile)
-                            }
-                            IconButton(
-                                onClick = onOpenSettings,
-                                modifier = Modifier.testTag("settings_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Settings,
-                                    contentDescription = stringResource(R.string.cd_open_settings),
-                                    tint = colors.onHeader
-                                )
-                            }
                         }
-                    }
-                    if (!userProfile.isRegistered) {
-                        AuthButtons(onOpenAuth = onOpenAuth, fillWidth = true)
                     }
                 }
             }

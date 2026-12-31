@@ -1,0 +1,179 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Default-deny catch-all safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened global helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCurrency(code) {
+      return code is string && code in ['CDF', 'USD'];
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidNumberInRange(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    // 3. Entity validation blueprints
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 80)) &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+        data.countryIso is string && data.countryIso.size() >= 2 && data.countryIso.size() <= 4 &&
+        data.phoneNumber is string && data.phoneNumber.size() <= 20 &&
+        data.usedPromoCode is string && data.usedPromoCode.size() <= 30 &&
+        data.personalReferralCode is string && data.personalReferralCode.size() >= 2 && data.personalReferralCode.size() <= 30 &&
+        data.invitedCount is int && data.invitedCount >= 0 && data.invitedCount <= 1000000 &&
+        isValidCurrency(data.selectedCurrency) &&
+        isValidNumberInRange(data.balanceCdf, 0, 1000000000) &&
+        isValidNumberInRange(data.balanceUsd, 0, 1000000) &&
+        isValidNumberInRange(data.bonusBalanceCdf, 0, 1000000000) &&
+        isValidNumberInRange(data.bonusBalanceUsd, 0, 1000000) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTicket(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.ticketCode is string && data.ticketCode.size() >= 3 && data.ticketCode.size() <= 20 &&
+        data.ticketCode.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.createdAtLabel is string && data.createdAtLabel.size() <= 40 &&
+        data.status is string && data.status in ['PENDING', 'WON', 'LOST', 'CASHED_OUT'] &&
+        isValidCurrency(data.currency) &&
+        isValidNumberInRange(data.stakeAmount, 0.01, 10000000) &&
+        isValidNumberInRange(data.combinedOdds, 1.0, 1000000) &&
+        isValidNumberInRange(data.potentialGain, 0.01, 100000000) &&
+        data.picksSummary is list && data.picksSummary.size() >= 1 && data.picksSummary.size() <= 20 &&
+        data.picksSummary[0] is string && data.picksSummary[0].size() <= 200 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTransaction(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.type is string && data.type in ['DEPOSIT', 'WITHDRAW', 'BONUS', 'BET_SIMULATION', 'WIN_SIMULATION', 'CASH_OUT'] &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 160 &&
+        isValidNumberInRange(data.amount, 0.01, 100000000) &&
+        isValidCurrency(data.currency) &&
+        data.timestampLabel is string && data.timestampLabel.size() <= 40 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    // 4. Owner-isolated user profiles (PII strictly owner-only)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll([
+          'userId', 'countryIso', 'phoneNumber', 'usedPromoCode',
+          'personalReferralCode', 'invitedCount', 'selectedCurrency',
+          'balanceCdf', 'balanceUsd', 'bonusBalanceCdf', 'bonusBalanceUsd',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'displayName', 'email', 'countryIso', 'phoneNumber',
+          'usedPromoCode', 'personalReferralCode', 'invitedCount',
+          'selectedCurrency', 'balanceCdf', 'balanceUsd',
+          'bonusBalanceCdf', 'bonusBalanceUsd', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email', 'countryIso', 'phoneNumber',
+          'usedPromoCode', 'personalReferralCode', 'invitedCount',
+          'selectedCurrency', 'balanceCdf', 'balanceUsd',
+          'bonusBalanceCdf', 'bonusBalanceUsd', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // 5. Bet tickets subcollection (terminal state locked once settled or cashed out)
+      match /tickets/{ticketId} {
+        allow get: if isOwner(userId) && isValidId(ticketId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(ticketId) &&
+          incoming().keys().hasAll([
+            'userId', 'ticketCode', 'createdAtLabel', 'status', 'currency',
+            'stakeAmount', 'combinedOdds', 'potentialGain', 'picksSummary',
+            'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'ticketCode', 'createdAtLabel', 'status', 'currency',
+            'stakeAmount', 'combinedOdds', 'potentialGain', 'picksSummary',
+            'createdAt', 'updatedAt'
+          ]) &&
+          incoming().status == 'PENDING' &&
+          isValidTicket(incoming(), userId);
+
+        // Terminal state lock: only PENDING -> WON | LOST | CASHED_OUT transitions permitted
+        allow update: if isOwner(userId) &&
+          isValidId(ticketId) &&
+          isValidTicket(incoming(), userId) &&
+          existing().status == 'PENDING' &&
+          incoming().status in ['WON', 'LOST', 'CASHED_OUT'] &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().stakeAmount == existing().stakeAmount &&
+          incoming().combinedOdds == existing().combinedOdds &&
+          incoming().potentialGain == existing().potentialGain &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(ticketId);
+      }
+
+      // 6. Append-only wallet transactions subcollection
+      match /transactions/{txId} {
+        allow get: if isOwner(userId) && isValidId(txId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(txId) &&
+          incoming().keys().hasAll([
+            'userId', 'type', 'label', 'amount', 'currency', 'timestampLabel', 'createdAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'type', 'label', 'amount', 'currency', 'timestampLabel', 'createdAt'
+          ]) &&
+          isValidTransaction(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(txId);
+      }
+    }
+  }
+}

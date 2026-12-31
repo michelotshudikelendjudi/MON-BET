@@ -1,18 +1,14 @@
 package com.example.ui
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import android.util.Log
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.R
 import com.example.data.MonBetPreferences
 import com.example.data.PinSecurityHelper
-import com.example.data.SupabaseAuthAndSyncService
-import com.example.data.SupabaseAuthResult
-import com.example.data.SupabaseConnectionState
-import com.example.data.SupabaseService
-import com.example.data.SupabaseSession
 import com.example.data.WorldOddsApiService
 import com.example.data.WorldOddsStatus
+import com.example.data.firebase.MonBetFirestoreRepository
 import com.example.model.AppTab
 import com.example.model.BetHistoryFilter
 import com.example.model.BetSelection
@@ -41,11 +37,14 @@ import com.example.model.ThemeMode
 import com.example.model.WalletMethod
 import com.example.model.WalletOperationType
 import com.example.model.WalletTransaction
+import com.google.firebase.firestore.FirebaseFirestoreException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -57,34 +56,37 @@ import java.util.UUID
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
-class MonBetViewModel(application: Application) : AndroidViewModel(application) {
+class MonBetViewModel(
+    private val preferences: MonBetPreferences,
+    private val firestoreRepository: MonBetFirestoreRepository,
+    private val currentUserId: String,
+    private val cloudUserEmail: String,
+    private val cloudUserDisplayName: String,
+    private val formatString: (Int, Array<out Any>) -> String
+) : ViewModel() {
 
-    private val preferences = MonBetPreferences(application.applicationContext)
-    private val supabaseService = SupabaseService()
-    private val supabaseAuthService = SupabaseAuthAndSyncService()
     private val worldOddsService = WorldOddsApiService()
 
     // Kept strictly private inside ViewModel — never exposed in UI state
     private var storedPinSalt: String = ""
     private var storedPinHash: String = ""
     private var storedPasswordHash: String = ""
-    private var activeSupabaseSession: SupabaseSession? = null
-    private val syncedTxIds = mutableSetOf<String>()
-    private val syncedTicketStates = mutableMapOf<String, String>()
     private var pinAttemptsUsed: Int = 0
     private var authAttemptsUsed: Int = 0
     private var lockoutJob: Job? = null
     private var authLockoutJob: Job? = null
     private var lastTxTimestampMs: Long = 0L
+    private var profileListenerJob: Job? = null
+    private var ticketsListenerJob: Job? = null
+    private var transactionsListenerJob: Job? = null
+
+    private fun resString(resId: Int, vararg args: Any): String = formatString(resId, args)
 
     private val _uiState = MutableStateFlow(
         MonBetUiState(
             lastUpdatedLabel = currentClockWithSeconds(),
-            supabaseStatus = if (supabaseService.isConfigured) {
-                SupabaseConnectionState.Checking
-            } else {
-                SupabaseConnectionState.NotConfigured
-            },
+            cloudUserEmail = cloudUserEmail,
+            cloudUserDisplayName = cloudUserDisplayName,
             worldOddsStatus = if (worldOddsService.isConfigured) {
                 WorldOddsStatus.Loading
             } else {
@@ -120,7 +122,9 @@ class MonBetViewModel(application: Application) : AndroidViewModel(application) 
                     dailyLimitUsd = saved.dailyLimitUsd,
                     dailyStakedCdf = saved.dailyStakedCdf,
                     dailyStakedUsd = saved.dailyStakedUsd,
-                    userProfile = saved.profile,
+                    userProfile = saved.profile.copy(isRegistered = true),
+                    cloudUserEmail = cloudUserEmail,
+                    cloudUserDisplayName = cloudUserDisplayName,
                     balanceCdf = saved.balanceCdf,
                     balanceUsd = saved.balanceUsd,
                     bonusBalanceCdf = saved.bonusBalanceCdf,
@@ -129,59 +133,128 @@ class MonBetViewModel(application: Application) : AndroidViewModel(application) 
                     betHistory = saved.betHistory
                 )
             }
-            if (saved.sbRefreshToken.isNotBlank() && supabaseAuthService.isConfigured) {
-                val restored = supabaseAuthService.refreshSession(saved.sbRefreshToken)
-                if (restored != null) {
-                    activeSupabaseSession = restored
-                    preferences.saveSupabaseSession(
-                        restored.accessToken,
-                        restored.refreshToken,
-                        restored.userId
-                    )
-                    applyCloudSnapshot(restored)
-                } else {
-                    preferences.clearSupabaseSession()
+
+            if (currentUserId.isNotBlank()) {
+                val ensureResult = firestoreRepository.ensureUserProfile(
+                    userId = currentUserId,
+                    displayName = cloudUserDisplayName,
+                    email = cloudUserEmail,
+                    profile = saved.profile.copy(isRegistered = true),
+                    selectedCurrency = saved.selectedCurrency,
+                    balanceCdf = saved.balanceCdf,
+                    balanceUsd = saved.balanceUsd,
+                    bonusBalanceCdf = saved.bonusBalanceCdf,
+                    bonusBalanceUsd = saved.bonusBalanceUsd
+                )
+                ensureResult.onFailure { err ->
+                    reportCloudError(err)
                 }
+                startCloudListeners()
             }
+
             if (worldOddsService.isConfigured) {
                 refreshWorldOdds(silent = true)
-            } else if (supabaseService.isConfigured) {
-                checkSupabaseConnection(silent = true)
             }
         }
     }
 
-    private suspend fun applyCloudSnapshot(session: SupabaseSession) {
-        val snapshot = supabaseAuthService.fetchUserSnapshot(session) ?: return
-        snapshot.transactions?.forEach { syncedTxIds.add(it.id) }
-        snapshot.tickets?.forEach { syncedTicketStates[it.ticketId] = it.status.name }
+    private fun startCloudListeners() {
+        if (currentUserId.isBlank()) return
+        detachCloudListeners()
 
-        _uiState.update { state ->
-            val nextProfile = snapshot.profile ?: state.userProfile
-            val nextBalCdf = snapshot.balanceCdf ?: state.balanceCdf
-            val nextBalUsd = snapshot.balanceUsd ?: state.balanceUsd
-            val nextBonCdf = snapshot.bonusBalanceCdf ?: state.bonusBalanceCdf
-            val nextBonUsd = snapshot.bonusBalanceUsd ?: state.bonusBalanceUsd
-            val nextTxs = snapshot.transactions?.takeIf { it.isNotEmpty() } ?: state.transactions
-            val nextTickets = snapshot.tickets?.takeIf { it.isNotEmpty() } ?: state.betHistory
-
-            viewModelScope.launch {
-                preferences.saveProfile(nextProfile)
-                preferences.saveBalancesAndLogs(nextBalCdf, nextBalUsd, nextBonCdf, nextBonUsd, nextTxs, nextTickets)
-            }
-
-            state.copy(
-                selectedCountryIso = nextProfile.countryIso,
-                userProfile = nextProfile,
-                isCloudAccountSynced = true,
-                balanceCdf = nextBalCdf,
-                balanceUsd = nextBalUsd,
-                bonusBalanceCdf = nextBonCdf,
-                bonusBalanceUsd = nextBonUsd,
-                transactions = nextTxs,
-                betHistory = nextTickets
-            )
+        profileListenerJob = viewModelScope.launch {
+            firestoreRepository.observeUserProfile(currentUserId)
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    reportCloudError(firestoreError ?: error)
+                }
+                .collect { cloudProfile ->
+                    if (cloudProfile != null) {
+                        val domainProfile = cloudProfile.toDomainProfile()
+                        val domainCurrency = cloudProfile.toDomainCurrency()
+                        _uiState.update { state ->
+                            state.copy(
+                                isCloudAccountSynced = true,
+                                cloudSyncError = null,
+                                selectedCountryIso = domainProfile.countryIso,
+                                selectedCurrency = domainCurrency,
+                                userProfile = domainProfile,
+                                balanceCdf = cloudProfile.balanceCdf,
+                                balanceUsd = cloudProfile.balanceUsd,
+                                bonusBalanceCdf = cloudProfile.bonusBalanceCdf,
+                                bonusBalanceUsd = cloudProfile.bonusBalanceUsd
+                            )
+                        }
+                        preferences.saveProfile(domainProfile)
+                        preferences.saveCurrency(domainCurrency)
+                    }
+                }
         }
+
+        ticketsListenerJob = viewModelScope.launch {
+            firestoreRepository.observeTickets(currentUserId)
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    reportCloudError(firestoreError ?: error)
+                }
+                .collect { cloudTickets ->
+                    val mapped = cloudTickets.map { it.toDomain() }
+                    _uiState.update { state ->
+                        state.copy(
+                            isCloudAccountSynced = true,
+                            cloudSyncError = null,
+                            betHistory = mapped
+                        )
+                    }
+                }
+        }
+
+        transactionsListenerJob = viewModelScope.launch {
+            firestoreRepository.observeTransactions(currentUserId)
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    reportCloudError(firestoreError ?: error)
+                }
+                .collect { cloudTxs ->
+                    val mapped = cloudTxs.map { it.toDomain() }
+                    _uiState.update { state ->
+                        state.copy(
+                            isCloudAccountSynced = true,
+                            cloudSyncError = null,
+                            transactions = mapped
+                        )
+                    }
+                }
+        }
+    }
+
+    fun detachCloudListeners() {
+        profileListenerJob?.cancel()
+        ticketsListenerJob?.cancel()
+        transactionsListenerJob?.cancel()
+        profileListenerJob = null
+        ticketsListenerJob = null
+        transactionsListenerJob = null
+    }
+
+    private fun reportCloudError(error: Throwable) {
+        Log.w(TAG, "Cloud sync error", error)
+        val message = error.localizedMessage ?: "Erreur réseau Firebase"
+        _uiState.update { it.copy(cloudSyncError = message) }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        detachCloudListeners()
     }
 
     fun refreshWorldOdds(silent: Boolean = false) {
@@ -218,43 +291,6 @@ class MonBetViewModel(application: Application) : AndroidViewModel(application) 
                     )
                 } else {
                     state.copy(worldOddsStatus = status)
-                }
-            }
-        }
-    }
-
-    fun checkSupabaseConnection(silent: Boolean = false) {
-        if (!supabaseService.isConfigured) {
-            _uiState.update {
-                it.copy(supabaseStatus = SupabaseConnectionState.NotConfigured)
-            }
-            return
-        }
-        viewModelScope.launch {
-            _uiState.update { it.copy(supabaseStatus = SupabaseConnectionState.Checking) }
-            val (status, fetchedMatches) = supabaseService.testAndFetchMatches()
-            _uiState.update { state ->
-                if (fetchedMatches != null && fetchedMatches.isNotEmpty()) {
-                    val prevById = state.matches.associateBy { it.id }
-                    val updatedMatches = fetchedMatches.map { incoming ->
-                        val prev = prevById[incoming.id]
-                        incoming.copy(previousOdds = prev?.odds ?: incoming.odds)
-                    }
-                    val (syncedSelections, slipChanged) = syncSelectionsWithMatches(state.selections, updatedMatches)
-                    state.copy(
-                        supabaseStatus = status,
-                        matches = updatedMatches,
-                        selections = syncedSelections,
-                        lastUpdatedLabel = currentClockWithSeconds(),
-                        feedbackMessageRes = when {
-                            slipChanged -> R.string.odds_slip_updated_toast
-                            !silent -> R.string.supabase_synced_toast
-                            else -> state.feedbackMessageRes
-                        },
-                        feedbackArg = if (slipChanged || !silent) null else state.feedbackArg
-                    )
-                } else {
-                    state.copy(supabaseStatus = status)
                 }
             }
         }
@@ -537,6 +573,8 @@ class MonBetViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             preferences.saveBalancesAndLogs(cdfDefault, usdDefault, 0.0, 0.0, emptyList(), emptyList())
             preferences.saveDailyStaked(0.0, 0.0)
+            firestoreRepository.clearUserSimulationData(currentUserId, cdfDefault, usdDefault)
+                .onFailure { reportCloudError(it) }
         }
     }
 
@@ -545,10 +583,6 @@ class MonBetViewModel(application: Application) : AndroidViewModel(application) 
     fun refreshMatchesAndOdds() {
         if (worldOddsService.isConfigured) {
             refreshWorldOdds(silent = false)
-            return
-        }
-        if (supabaseService.isConfigured) {
-            checkSupabaseConnection(silent = false)
             return
         }
         val refreshed = _uiState.value.matches.map { match ->
@@ -610,7 +644,13 @@ class MonBetViewModel(application: Application) : AndroidViewModel(application) 
 
     fun selectCurrency(currency: Currency) {
         _uiState.update { it.copy(selectedCurrency = currency, feedbackMessageRes = null, feedbackArg = null) }
-        viewModelScope.launch { preferences.saveCurrency(currency) }
+        viewModelScope.launch {
+            preferences.saveCurrency(currency)
+            firestoreRepository.updateUserProfileAndBalances(
+                userId = currentUserId,
+                selectedCurrency = currency
+            ).onFailure { reportCloudError(it) }
+        }
     }
 
     fun openCountryPicker(forAuth: Boolean) {
@@ -622,12 +662,8 @@ class MonBetViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun selectCountry(country: CountryInfo) {
+        val updatedProfile = _uiState.value.userProfile.copy(isRegistered = true, countryIso = country.iso)
         _uiState.update { state ->
-            val updatedProfile = if (state.userProfile.isRegistered) {
-                state.userProfile.copy(countryIso = country.iso)
-            } else {
-                state.userProfile
-            }
             state.copy(
                 selectedCountryIso = country.iso,
                 userProfile = updatedProfile,
@@ -636,10 +672,11 @@ class MonBetViewModel(application: Application) : AndroidViewModel(application) 
         }
         viewModelScope.launch {
             preferences.saveCountry(country.iso)
-            val profile = _uiState.value.userProfile
-            if (profile.isRegistered) {
-                preferences.saveProfile(profile)
-            }
+            preferences.saveProfile(updatedProfile)
+            firestoreRepository.updateUserProfileAndBalances(
+                userId = currentUserId,
+                profile = updatedProfile
+            ).onFailure { reportCloudError(it) }
         }
     }
 
@@ -725,217 +762,33 @@ class MonBetViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(authModalMode = null) }
     }
 
-    fun completeDemoAuth(
-        mode: DemoAuthMode,
-        countryIso: String,
-        rawPhone: String,
-        passwordChars: CharArray,
-        rawPromoOrLink: String,
-        onError: (String) -> Unit,
-        onSuccess: () -> Unit
-    ) {
-        val cleanDigits = rawPhone.filter { it.isDigit() }
+    fun savePhoneNumber(rawPhone: String) {
+        val cleanDigits = rawPhone.filter { it.isDigit() }.take(15)
+        if (cleanDigits.length < 6) {
+            showToastMessage(R.string.auth_error_phone)
+            return
+        }
         val state = _uiState.value
-        val dialCode = CountryDirectory.findByIso(countryIso).dialCode
-
-        if (mode == DemoAuthMode.LOGIN && state.authLockedOutSeconds > 0) {
-            passwordChars.fill('\u0000')
-            onError(getApplication<Application>().getString(R.string.auth_error_login_locked, state.authLockedOutSeconds.toString()))
-            return
-        }
-
-        // Real Supabase Auth path when SUPABASE_ANON_KEY is configured in Secrets
-        if (supabaseAuthService.isConfigured) {
-            viewModelScope.launch {
-                _uiState.update { it.copy(isAuthSubmitting = true) }
-                val authResult = if (mode == DemoAuthMode.REGISTER) {
-                    supabaseAuthService.signUp(dialCode, cleanDigits, passwordChars)
-                } else {
-                    supabaseAuthService.signIn(dialCode, cleanDigits, passwordChars)
-                }
-
-                when (authResult) {
-                    is SupabaseAuthResult.Success -> {
-                        val session = authResult.session
-                        activeSupabaseSession = session
-                        authAttemptsUsed = 0
-                        authLockoutJob?.cancel()
-                        preferences.saveSupabaseSession(
-                            session.accessToken,
-                            session.refreshToken,
-                            session.userId
-                        )
-
-                        if (mode == DemoAuthMode.REGISTER) {
-                            val extractedPromo = PromoCodeHelper.extractPromoCode(rawPromoOrLink)
-                            val personalCode = PromoCodeHelper.generatePersonalCode(countryIso, cleanDigits)
-                            val current = _uiState.value
-                            val newProfile = DemoUserProfile(
-                                isRegistered = true,
-                                countryIso = countryIso,
-                                phoneNumber = cleanDigits,
-                                usedPromoCode = extractedPromo.ifEmpty { current.userProfile.usedPromoCode },
-                                personalReferralCode = personalCode,
-                                invitedCount = current.userProfile.invitedCount
-                            )
-                            supabaseAuthService.upsertProfile(
-                                session, newProfile,
-                                current.balanceCdf, current.balanceUsd,
-                                current.bonusBalanceCdf, current.bonusBalanceUsd
-                            )
-                            preferences.saveProfile(newProfile)
-                            _uiState.update {
-                                it.copy(
-                                    selectedCountryIso = countryIso,
-                                    userProfile = newProfile,
-                                    isCloudAccountSynced = true,
-                                    isAuthSubmitting = false,
-                                    authModalMode = null,
-                                    authRemainingAttempts = MAX_AUTH_ATTEMPTS,
-                                    authLockedOutSeconds = 0,
-                                    feedbackMessageRes = R.string.supabase_auth_register_ok,
-                                    feedbackArg = null
-                                )
-                            }
-                        } else {
-                            applyCloudSnapshot(session)
-                            _uiState.update {
-                                it.copy(
-                                    selectedCountryIso = countryIso,
-                                    userProfile = it.userProfile.copy(
-                                        isRegistered = true,
-                                        countryIso = countryIso,
-                                        phoneNumber = cleanDigits.ifBlank { it.userProfile.phoneNumber }
-                                    ),
-                                    isCloudAccountSynced = true,
-                                    isAuthSubmitting = false,
-                                    authModalMode = null,
-                                    authRemainingAttempts = MAX_AUTH_ATTEMPTS,
-                                    authLockedOutSeconds = 0,
-                                    feedbackMessageRes = R.string.supabase_auth_login_ok,
-                                    feedbackArg = null
-                                )
-                            }
-                        }
-                        onSuccess()
-                    }
-                    is SupabaseAuthResult.EmailConfirmationNeeded -> {
-                        _uiState.update { it.copy(isAuthSubmitting = false) }
-                        onError(authResult.message)
-                    }
-                    is SupabaseAuthResult.Error -> {
-                        if (mode == DemoAuthMode.LOGIN) {
-                            authAttemptsUsed += 1
-                            if (authAttemptsUsed >= MAX_AUTH_ATTEMPTS) {
-                                startAuthLockout()
-                            } else {
-                                val remaining = (MAX_AUTH_ATTEMPTS - authAttemptsUsed).coerceAtLeast(1)
-                                _uiState.update { it.copy(authRemainingAttempts = remaining) }
-                            }
-                        }
-                        _uiState.update { it.copy(isAuthSubmitting = false) }
-                        onError(authResult.message)
-                    }
-                }
-            }
-            return
-        }
-
-        // Local salted-PBKDF2 fallback when SUPABASE_ANON_KEY is not configured yet
-        if (mode == DemoAuthMode.LOGIN) {
-            if (storedPasswordHash.isBlank() || state.userProfile.phoneNumber.isBlank()) {
-                passwordChars.fill('\u0000')
-                onError(getApplication<Application>().getString(R.string.auth_error_login_no_account))
-                return
-            }
-            val phoneMatch = state.userProfile.phoneNumber == cleanDigits &&
-                state.userProfile.countryIso == countryIso
-            val passwordMatch = PinSecurityHelper.verifyPassword(passwordChars, storedPasswordHash)
-            if (!phoneMatch || !passwordMatch) {
-                authAttemptsUsed += 1
-                if (authAttemptsUsed >= MAX_AUTH_ATTEMPTS) {
-                    startAuthLockout()
-                    onError(getApplication<Application>().getString(R.string.auth_error_login_locked, AUTH_LOCKOUT_SECONDS.toString()))
-                } else {
-                    val remaining = (MAX_AUTH_ATTEMPTS - authAttemptsUsed).coerceAtLeast(1)
-                    _uiState.update { it.copy(authRemainingAttempts = remaining) }
-                    onError(getApplication<Application>().getString(R.string.auth_error_login_invalid, remaining.toString()))
-                }
-                return
-            }
-            authAttemptsUsed = 0
-            authLockoutJob?.cancel()
-            val updatedProfile = state.userProfile.copy(isRegistered = true)
-            _uiState.update {
-                it.copy(
-                    selectedCountryIso = countryIso,
-                    userProfile = updatedProfile,
-                    authModalMode = null,
-                    authRemainingAttempts = MAX_AUTH_ATTEMPTS,
-                    authLockedOutSeconds = 0,
-                    feedbackMessageRes = R.string.auth_login_success,
-                    feedbackArg = null
-                )
-            }
-            viewModelScope.launch { preferences.saveProfile(updatedProfile) }
-            onSuccess()
-            return
-        }
-
-        val encodedHash = PinSecurityHelper.hashPassword(passwordChars)
-        storedPasswordHash = encodedHash
-        authAttemptsUsed = 0
-        authLockoutJob?.cancel()
-
-        val extractedPromo = PromoCodeHelper.extractPromoCode(rawPromoOrLink)
-        val personalCode = PromoCodeHelper.generatePersonalCode(countryIso, cleanDigits)
-        val current = state.userProfile
-
-        val newProfile = DemoUserProfile(
+        val personalCode = PromoCodeHelper.generatePersonalCode(state.selectedCountryIso, cleanDigits)
+        val updated = state.userProfile.copy(
             isRegistered = true,
-            countryIso = countryIso,
+            countryIso = state.selectedCountryIso,
             phoneNumber = cleanDigits,
-            usedPromoCode = extractedPromo.ifEmpty { current.usedPromoCode },
-            personalReferralCode = personalCode,
-            invitedCount = current.invitedCount
+            personalReferralCode = personalCode
         )
-
         _uiState.update {
             it.copy(
-                selectedCountryIso = countryIso,
-                userProfile = newProfile,
-                hasLocalAccountPassword = true,
-                authModalMode = null,
-                authRemainingAttempts = MAX_AUTH_ATTEMPTS,
-                authLockedOutSeconds = 0,
-                feedbackMessageRes = R.string.auth_register_success,
+                userProfile = updated,
+                feedbackMessageRes = R.string.firebase_phone_saved_toast,
                 feedbackArg = null
             )
         }
         viewModelScope.launch {
-            preferences.saveAccountPasswordHash(encodedHash)
-            preferences.saveProfile(newProfile)
-        }
-        onSuccess()
-    }
-
-    private fun startAuthLockout() {
-        authLockoutJob?.cancel()
-        _uiState.update {
-            it.copy(
-                authRemainingAttempts = 0,
-                authLockedOutSeconds = AUTH_LOCKOUT_SECONDS
-            )
-        }
-        authLockoutJob = viewModelScope.launch {
-            var remaining = AUTH_LOCKOUT_SECONDS
-            while (remaining > 0) {
-                delay(1_000L)
-                remaining -= 1
-                _uiState.update { it.copy(authLockedOutSeconds = remaining) }
-            }
-            authAttemptsUsed = 0
-            _uiState.update { it.copy(authRemainingAttempts = MAX_AUTH_ATTEMPTS) }
+            preferences.saveProfile(updated)
+            firestoreRepository.updateUserProfileAndBalances(
+                userId = currentUserId,
+                profile = updated
+            ).onFailure { reportCloudError(it) }
         }
     }
 
@@ -947,38 +800,12 @@ class MonBetViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(userProfile = updated) }
         viewModelScope.launch {
             preferences.saveProfile(updated)
-            activeSupabaseSession?.let { session ->
-                supabaseAuthService.upsertProfile(
-                    session, updated,
-                    state.balanceCdf, state.balanceUsd,
-                    state.bonusBalanceCdf, state.bonusBalanceUsd
-                )
-            }
+            firestoreRepository.updateUserProfileAndBalances(
+                userId = currentUserId,
+                profile = updated
+            ).onFailure { reportCloudError(it) }
         }
         return true
-    }
-
-    fun logoutDemoAccount() {
-        val sessionToRevoke = activeSupabaseSession
-        activeSupabaseSession = null
-        syncedTxIds.clear()
-        syncedTicketStates.clear()
-
-        val current = _uiState.value.userProfile
-        val loggedOut = current.copy(isRegistered = false)
-        _uiState.update {
-            it.copy(
-                userProfile = loggedOut,
-                isCloudAccountSynced = false
-            )
-        }
-        viewModelScope.launch {
-            if (sessionToRevoke != null) {
-                supabaseAuthService.signOut(sessionToRevoke)
-            }
-            preferences.clearSupabaseSession()
-            preferences.saveProfile(loggedOut)
-        }
     }
 
     private fun passTxCooldown(): Boolean {
@@ -1068,14 +895,14 @@ class MonBetViewModel(application: Application) : AndroidViewModel(application) 
         val bonusAmount = pending.bonusAmount.takeIf { it.isFinite() && it > 0.0 } ?: 0.0
         val now = currentTimestampLabel()
         val refCode = "DEP-${generateTicketId()}"
-        val refSuffix = getApplication<Application>().getString(R.string.wallet_tx_ref_suffix, refCode)
+        val refSuffix = resString(R.string.wallet_tx_ref_suffix, refCode)
         val newTxs = mutableListOf<WalletTransaction>()
 
         newTxs.add(
             WalletTransaction(
                 id = UUID.randomUUID().toString(),
                 type = WalletOperationType.DEPOSIT,
-                label = getApplication<Application>().getString(
+                label = resString(
                     R.string.wallet_tx_deposit,
                     "${pending.wallet.name} (${pending.maskedPhone})"
                 ) + refSuffix,
@@ -1089,7 +916,7 @@ class MonBetViewModel(application: Application) : AndroidViewModel(application) 
                 WalletTransaction(
                     id = UUID.randomUUID().toString(),
                     type = WalletOperationType.BONUS,
-                    label = getApplication<Application>().getString(R.string.wallet_tx_bonus, promoCode),
+                    label = resString(R.string.wallet_tx_bonus, promoCode),
                     amount = bonusAmount,
                     currency = currency,
                     timestampLabel = now
@@ -1116,6 +943,7 @@ class MonBetViewModel(application: Application) : AndroidViewModel(application) 
             )
         }
         persistLogs(nextBalCdf, nextBalUsd, nextBonusCdf, nextBonusUsd, allTxs, state.betHistory)
+        syncNewTransactions(newTxs)
     }
 
     fun requestWithdraw(wallet: WalletMethod, rawPhone: String, rawAmount: String): Boolean {
@@ -1192,12 +1020,12 @@ class MonBetViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         val refCode = "RET-${generateTicketId()}"
-        val refSuffix = getApplication<Application>().getString(R.string.wallet_tx_ref_suffix, refCode)
+        val refSuffix = resString(R.string.wallet_tx_ref_suffix, refCode)
         val providerLabel = if (maskedPhone.isNotBlank()) "${wallet.name} ($maskedPhone)" else wallet.name
         val tx = WalletTransaction(
             id = UUID.randomUUID().toString(),
             type = WalletOperationType.WITHDRAW,
-            label = getApplication<Application>().getString(R.string.wallet_tx_withdraw, providerLabel) + refSuffix,
+            label = resString(R.string.wallet_tx_withdraw, providerLabel) + refSuffix,
             amount = amount,
             currency = currency,
             timestampLabel = currentTimestampLabel()
@@ -1220,6 +1048,7 @@ class MonBetViewModel(application: Application) : AndroidViewModel(application) 
         persistLogs(
             nextBalCdf, nextBalUsd, state.bonusBalanceCdf, state.bonusBalanceUsd, allTxs, state.betHistory
         )
+        syncNewTransactions(listOf(tx))
     }
 
     // --- Responsible Gaming Daily Limit ---
@@ -1320,7 +1149,7 @@ class MonBetViewModel(application: Application) : AndroidViewModel(application) 
         val tx = WalletTransaction(
             id = UUID.randomUUID().toString(),
             type = WalletOperationType.BET_SIMULATION,
-            label = getApplication<Application>().getString(R.string.wallet_tx_bet) + " #$ticketCode",
+            label = resString(R.string.wallet_tx_bet) + " #$ticketCode",
             amount = stake,
             currency = currency,
             timestampLabel = nowTime
@@ -1350,6 +1179,8 @@ class MonBetViewModel(application: Application) : AndroidViewModel(application) 
             )
         }
         persistLogs(nextBalCdf, nextBalUsd, state.bonusBalanceCdf, state.bonusBalanceUsd, allTxs, allTickets)
+        syncNewTicket(ticket)
+        syncNewTransactions(listOf(tx))
     }
 
     fun requestCashOut(ticketId: String) {
@@ -1412,7 +1243,7 @@ class MonBetViewModel(application: Application) : AndroidViewModel(application) 
         val tx = WalletTransaction(
             id = UUID.randomUUID().toString(),
             type = WalletOperationType.CASH_OUT,
-            label = getApplication<Application>().getString(R.string.wallet_tx_cashout, target.ticketId),
+            label = resString(R.string.wallet_tx_cashout, target.ticketId),
             amount = recovery,
             currency = target.currency,
             timestampLabel = currentTimestampLabel()
@@ -1433,6 +1264,8 @@ class MonBetViewModel(application: Application) : AndroidViewModel(application) 
             )
         }
         persistLogs(nextBalCdf, nextBalUsd, state.bonusBalanceCdf, state.bonusBalanceUsd, allTxs, updatedHistory)
+        syncTicketStatus(target.ticketId, BetTicketStatus.CASHED_OUT)
+        syncNewTransactions(listOf(tx))
     }
 
     fun cancelPendingCashOut() {
@@ -1455,15 +1288,17 @@ class MonBetViewModel(application: Application) : AndroidViewModel(application) 
         val payout = if (didWin) target.potentialGain else 0.0
         val nextBalCdf = if (didWin && target.currency == Currency.CDF) state.balanceCdf + payout else state.balanceCdf
         val nextBalUsd = if (didWin && target.currency == Currency.USD) state.balanceUsd + payout else state.balanceUsd
-        val allTxs = if (didWin) {
-            val winTx = WalletTransaction(
+        val winTx = if (didWin) {
+            WalletTransaction(
                 id = UUID.randomUUID().toString(),
                 type = WalletOperationType.WIN_SIMULATION,
-                label = getApplication<Application>().getString(R.string.wallet_tx_win, ticketId),
+                label = resString(R.string.wallet_tx_win, ticketId),
                 amount = payout,
                 currency = target.currency,
                 timestampLabel = currentTimestampLabel()
             )
+        } else null
+        val allTxs = if (winTx != null) {
             (listOf(winTx) + state.transactions).take(25)
         } else {
             state.transactions
@@ -1480,6 +1315,8 @@ class MonBetViewModel(application: Application) : AndroidViewModel(application) 
             )
         }
         persistLogs(nextBalCdf, nextBalUsd, state.bonusBalanceCdf, state.bonusBalanceUsd, allTxs, updatedHistory)
+        syncTicketStatus(ticketId, newStatus)
+        if (winTx != null) syncNewTransactions(listOf(winTx))
     }
 
     fun submitJackpotTicket(picks: Map<Int, Int>): Boolean {
@@ -1521,7 +1358,7 @@ class MonBetViewModel(application: Application) : AndroidViewModel(application) 
         val tx = WalletTransaction(
             id = UUID.randomUUID().toString(),
             type = WalletOperationType.BET_SIMULATION,
-            label = getApplication<Application>().getString(R.string.wallet_tx_game_bet, "Jackpot"),
+            label = resString(R.string.wallet_tx_game_bet, "Jackpot"),
             amount = cost,
             currency = currency,
             timestampLabel = currentTimestampLabel()
@@ -1542,6 +1379,8 @@ class MonBetViewModel(application: Application) : AndroidViewModel(application) 
             )
         }
         persistLogs(nextBalCdf, nextBalUsd, state.bonusBalanceCdf, state.bonusBalanceUsd, allTxs, allTickets)
+        syncNewTicket(ticket)
+        syncNewTransactions(listOf(tx))
         return true
     }
 
@@ -1571,7 +1410,7 @@ class MonBetViewModel(application: Application) : AndroidViewModel(application) 
         val tx = WalletTransaction(
             id = UUID.randomUUID().toString(),
             type = WalletOperationType.BET_SIMULATION,
-            label = getApplication<Application>().getString(R.string.wallet_tx_game_bet, gameName),
+            label = resString(R.string.wallet_tx_game_bet, gameName),
             amount = stake,
             currency = currency,
             timestampLabel = currentTimestampLabel()
@@ -1590,6 +1429,7 @@ class MonBetViewModel(application: Application) : AndroidViewModel(application) 
         persistLogs(
             nextBalCdf, nextBalUsd, state.bonusBalanceCdf, state.bonusBalanceUsd, allTxs, state.betHistory
         )
+        syncNewTransactions(listOf(tx))
         return true
     }
 
@@ -1604,7 +1444,7 @@ class MonBetViewModel(application: Application) : AndroidViewModel(application) 
         val tx = WalletTransaction(
             id = UUID.randomUUID().toString(),
             type = WalletOperationType.WIN_SIMULATION,
-            label = getApplication<Application>().getString(R.string.wallet_tx_game_win, "$gameName (remb.)"),
+            label = resString(R.string.wallet_tx_game_win, "$gameName (remb.)"),
             amount = stake,
             currency = currency,
             timestampLabel = currentTimestampLabel()
@@ -1623,6 +1463,7 @@ class MonBetViewModel(application: Application) : AndroidViewModel(application) 
             )
         }
         persistLogs(nextBalCdf, nextBalUsd, state.bonusBalanceCdf, state.bonusBalanceUsd, allTxs, state.betHistory)
+        syncNewTransactions(listOf(tx))
         viewModelScope.launch { preferences.saveDailyStaked(nextStakedCdf, nextStakedUsd) }
     }
 
@@ -1634,7 +1475,7 @@ class MonBetViewModel(application: Application) : AndroidViewModel(application) 
         val tx = WalletTransaction(
             id = UUID.randomUUID().toString(),
             type = WalletOperationType.WIN_SIMULATION,
-            label = getApplication<Application>().getString(R.string.wallet_tx_game_win, gameName),
+            label = resString(R.string.wallet_tx_game_win, gameName),
             amount = cappedAmount,
             currency = currency,
             timestampLabel = currentTimestampLabel()
@@ -1653,6 +1494,7 @@ class MonBetViewModel(application: Application) : AndroidViewModel(application) 
         persistLogs(
             nextBalCdf, nextBalUsd, state.bonusBalanceCdf, state.bonusBalanceUsd, allTxs, state.betHistory
         )
+        syncNewTransactions(listOf(tx))
     }
 
     fun dismissSimulation(clearSlip: Boolean) {
@@ -1670,11 +1512,11 @@ class MonBetViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun clearFeedbackMessage() {
-        _uiState.update { it.copy(feedbackMessageRes = null, feedbackArg = null) }
+        _uiState.update { it.copy(feedbackMessageRes = null, feedbackArg = null, feedbackMessageText = null) }
     }
 
     fun showToastMessage(resId: Int) {
-        _uiState.update { it.copy(feedbackMessageRes = resId, feedbackArg = null) }
+        _uiState.update { it.copy(feedbackMessageRes = resId, feedbackArg = null, feedbackMessageText = null) }
     }
 
     fun sanitizeDecimal(raw: String): String = buildString {
@@ -1698,28 +1540,47 @@ class MonBetViewModel(application: Application) : AndroidViewModel(application) 
         txs: List<WalletTransaction>,
         history: List<BetTicketRecord>
     ) {
-        val session = activeSupabaseSession
         val profileSnapshot = _uiState.value.userProfile
+        val currencySnapshot = _uiState.value.selectedCurrency
         viewModelScope.launch {
             preferences.saveBalancesAndLogs(balCdf, balUsd, bonCdf, bonUsd, txs, history)
-            if (session != null && supabaseAuthService.isConfigured) {
-                supabaseAuthService.upsertProfile(
-                    session, profileSnapshot, balCdf, balUsd, bonCdf, bonUsd
-                )
-                txs.forEach { tx ->
-                    if (syncedTxIds.add(tx.id)) {
-                        val ok = supabaseAuthService.insertTransaction(session, tx)
-                        if (!ok) syncedTxIds.remove(tx.id)
-                    }
-                }
-                history.forEach { ticket ->
-                    val sig = ticket.status.name
-                    if (syncedTicketStates[ticket.ticketId] != sig) {
-                        val ok = supabaseAuthService.upsertTicket(session, ticket)
-                        if (ok) syncedTicketStates[ticket.ticketId] = sig
-                    }
-                }
+            if (currentUserId.isNotBlank()) {
+                firestoreRepository.updateUserProfileAndBalances(
+                    userId = currentUserId,
+                    profile = profileSnapshot,
+                    selectedCurrency = currencySnapshot,
+                    balanceCdf = balCdf,
+                    balanceUsd = balUsd,
+                    bonusBalanceCdf = bonCdf,
+                    bonusBalanceUsd = bonUsd
+                ).onFailure { reportCloudError(it) }
             }
+        }
+    }
+
+    private fun syncNewTransactions(txs: List<WalletTransaction>) {
+        if (currentUserId.isBlank() || txs.isEmpty()) return
+        viewModelScope.launch {
+            txs.forEach { tx ->
+                firestoreRepository.createTransaction(currentUserId, tx)
+                    .onFailure { reportCloudError(it) }
+            }
+        }
+    }
+
+    private fun syncNewTicket(ticket: BetTicketRecord) {
+        if (currentUserId.isBlank()) return
+        viewModelScope.launch {
+            firestoreRepository.createTicket(currentUserId, ticket)
+                .onFailure { reportCloudError(it) }
+        }
+    }
+
+    private fun syncTicketStatus(ticketId: String, newStatus: BetTicketStatus) {
+        if (currentUserId.isBlank()) return
+        viewModelScope.launch {
+            firestoreRepository.updateTicketStatus(currentUserId, ticketId, newStatus)
+                .onFailure { reportCloudError(it) }
         }
     }
 
@@ -1739,6 +1600,7 @@ class MonBetViewModel(application: Application) : AndroidViewModel(application) 
         SimpleDateFormat("dd/MM HH:mm", Locale.FRANCE).format(Date())
 
     companion object {
+        private const val TAG = "MonBetVM"
         const val MAX_PIN_ATTEMPTS = 5
         const val MAX_AUTH_ATTEMPTS = 5
         private const val PIN_LOCKOUT_SECONDS = 30
