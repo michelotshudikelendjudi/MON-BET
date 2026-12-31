@@ -585,6 +585,17 @@ fun ReferralScreen(
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
+                                text = stringResource(
+                                    if (uiState.isCloudAccountSynced) R.string.supabase_cloud_account_synced
+                                    else R.string.supabase_cloud_account_local
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (uiState.isCloudAccountSynced) MaterialTheme.colorScheme.secondary
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
                                 text = stringResource(R.string.hosting_body),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (isConnected) MaterialTheme.colorScheme.onSurfaceVariant else colors.noticeText

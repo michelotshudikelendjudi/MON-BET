@@ -20,16 +20,19 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ConfirmationNumber
 import androidx.compose.material.icons.rounded.HighlightOff
 import androidx.compose.material.icons.rounded.HourglassTop
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,6 +49,7 @@ import com.example.R
 import com.example.model.BetHistoryFilter
 import com.example.model.BetTicketRecord
 import com.example.model.BetTicketStatus
+import com.example.model.CashOutPolicy
 import com.example.model.MonBetUiState
 import com.example.ui.MonBetFormatter
 import com.example.ui.theme.ErrorRed
@@ -59,6 +63,7 @@ fun BetHistoryScreen(
     uiState: MonBetUiState,
     onSelectFilter: (BetHistoryFilter) -> Unit,
     onSettleTicket: (String) -> Unit,
+    onRequestCashOut: (String) -> Unit,
     onGoToMatches: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -211,7 +216,8 @@ fun BetHistoryScreen(
             ) { ticket ->
                 BetTicketCard(
                     ticket = ticket,
-                    onSettle = { onSettleTicket(ticket.ticketId) }
+                    onSettle = { onSettleTicket(ticket.ticketId) },
+                    onCashOut = { onRequestCashOut(ticket.ticketId) }
                 )
             }
         }
@@ -252,7 +258,8 @@ private fun HistoryStatBox(
 @Composable
 private fun BetTicketCard(
     ticket: BetTicketRecord,
-    onSettle: () -> Unit
+    onSettle: () -> Unit,
+    onCashOut: () -> Unit
 ) {
     val colors = MonBetThemeDefaults.colors
     val statusColor: Color
@@ -276,6 +283,12 @@ private fun BetTicketCard(
             statusBg = ErrorRed.copy(alpha = 0.14f)
             statusTextRes = R.string.history_status_lost
             Icons.Rounded.HighlightOff
+        }
+        BetTicketStatus.CASHED_OUT -> {
+            statusColor = MaterialTheme.colorScheme.primary
+            statusBg = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+            statusTextRes = R.string.history_status_cashed_out
+            Icons.Rounded.AccountBalanceWallet
         }
     }
 
@@ -408,6 +421,9 @@ private fun BetTicketCard(
 
             if (ticket.status == BetTicketStatus.PENDING) {
                 Spacer(modifier = Modifier.height(10.dp))
+                val isCashOutEligible = CashOutPolicy.isEligible(ticket)
+                val recoveryAmount = CashOutPolicy.userRecoveryAmount(ticket.stakeAmount)
+
                 Button(
                     onClick = onSettle,
                     shape = RoundedCornerShape(10.dp),
@@ -430,6 +446,62 @@ private fun BetTicketCard(
                         text = stringResource(R.string.action_settle_ticket),
                         style = MaterialTheme.typography.labelLarge
                     )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                if (isCashOutEligible) {
+                    OutlinedButton(
+                        onClick = onCashOut,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("cashout_ticket_${ticket.ticketId}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AccountBalanceWallet,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(
+                                R.string.cashout_action_button,
+                                MonBetFormatter.formatCurrency(recoveryAmount, ticket.currency)
+                            ),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = colors.chipUnselectedBg,
+                        border = BorderStroke(1.dp, colors.cardBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Lock,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.cashout_locked_hint,
+                                    MonBetFormatter.formatCurrency(ticket.currency.minCashOutStake, ticket.currency)
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
             }
         }

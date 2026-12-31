@@ -73,6 +73,7 @@ fun PinLockScreen(
         mode == PinFlowMode.SETUP_NEW && !isSetupConfirmStep -> stringResource(R.string.pin_setup_title)
         mode == PinFlowMode.SETUP_NEW && isSetupConfirmStep -> stringResource(R.string.pin_confirm_title)
         mode == PinFlowMode.DISABLE_EXISTING -> stringResource(R.string.pin_disable_title)
+        mode == PinFlowMode.CONFIRM_DEPOSIT -> stringResource(R.string.pin_deposit_title)
         else -> stringResource(R.string.pin_withdraw_title)
     }
 
@@ -81,6 +82,7 @@ fun PinLockScreen(
         mode == PinFlowMode.SETUP_NEW && !isSetupConfirmStep -> stringResource(R.string.pin_setup_subtitle)
         mode == PinFlowMode.SETUP_NEW && isSetupConfirmStep -> stringResource(R.string.pin_confirm_subtitle)
         mode == PinFlowMode.DISABLE_EXISTING -> stringResource(R.string.pin_disable_subtitle)
+        mode == PinFlowMode.CONFIRM_DEPOSIT -> stringResource(R.string.pin_deposit_subtitle)
         else -> stringResource(R.string.pin_withdraw_subtitle)
     }
 

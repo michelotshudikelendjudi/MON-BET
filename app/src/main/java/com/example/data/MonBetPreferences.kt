@@ -36,6 +36,10 @@ data class PersistedMonBetData(
     val confirmWithdrawals: Boolean = true,
     val pinSalt: String = "",
     val pinHash: String = "",
+    val accountPasswordHash: String = "",
+    val sbAccessToken: String = "",
+    val sbRefreshToken: String = "",
+    val sbUserId: String = "",
     val favoriteMatchIds: Set<Int> = emptySet(),
     val dailyLimitCdf: Double = 0.0,
     val dailyLimitUsd: Double = 0.0,
@@ -61,6 +65,10 @@ class MonBetPreferences(private val context: Context) {
         val CONFIRM_WITHDRAWALS = booleanPreferencesKey("user_confirm_withdrawals")
         val PIN_SALT = stringPreferencesKey("security_pin_salt")
         val PIN_HASH = stringPreferencesKey("security_pin_hash")
+        val ACCOUNT_PASSWORD_HASH = stringPreferencesKey("security_account_password_hash")
+        val SB_ACCESS_TOKEN = stringPreferencesKey("sb_session_access_token")
+        val SB_REFRESH_TOKEN = stringPreferencesKey("sb_session_refresh_token")
+        val SB_USER_ID = stringPreferencesKey("sb_session_user_id")
         val FAVORITES = stringSetPreferencesKey("favorite_match_ids")
         val DAILY_LIMIT_CDF = doublePreferencesKey("daily_limit_cdf")
         val DAILY_LIMIT_USD = doublePreferencesKey("daily_limit_usd")
@@ -101,6 +109,10 @@ class MonBetPreferences(private val context: Context) {
             confirmWithdrawals = prefs[Keys.CONFIRM_WITHDRAWALS] ?: true,
             pinSalt = prefs[Keys.PIN_SALT].orEmpty(),
             pinHash = prefs[Keys.PIN_HASH].orEmpty(),
+            accountPasswordHash = prefs[Keys.ACCOUNT_PASSWORD_HASH].orEmpty(),
+            sbAccessToken = prefs[Keys.SB_ACCESS_TOKEN].orEmpty(),
+            sbRefreshToken = prefs[Keys.SB_REFRESH_TOKEN].orEmpty(),
+            sbUserId = prefs[Keys.SB_USER_ID].orEmpty(),
             favoriteMatchIds = favs,
             dailyLimitCdf = prefs[Keys.DAILY_LIMIT_CDF] ?: 0.0,
             dailyLimitUsd = prefs[Keys.DAILY_LIMIT_USD] ?: 0.0,
@@ -151,6 +163,28 @@ class MonBetPreferences(private val context: Context) {
         context.monBetDataStore.edit {
             it[Keys.PIN_SALT] = salt
             it[Keys.PIN_HASH] = hash
+        }
+    }
+
+    suspend fun saveAccountPasswordHash(encodedHash: String) {
+        context.monBetDataStore.edit {
+            it[Keys.ACCOUNT_PASSWORD_HASH] = encodedHash
+        }
+    }
+
+    suspend fun saveSupabaseSession(accessToken: String, refreshToken: String, userId: String) {
+        context.monBetDataStore.edit {
+            it[Keys.SB_ACCESS_TOKEN] = accessToken
+            it[Keys.SB_REFRESH_TOKEN] = refreshToken
+            it[Keys.SB_USER_ID] = userId
+        }
+    }
+
+    suspend fun clearSupabaseSession() {
+        context.monBetDataStore.edit {
+            it.remove(Keys.SB_ACCESS_TOKEN)
+            it.remove(Keys.SB_REFRESH_TOKEN)
+            it.remove(Keys.SB_USER_ID)
         }
     }
 

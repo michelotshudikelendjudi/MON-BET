@@ -245,6 +245,7 @@ fun MonBetScreen(
                                 uiState = uiState,
                                 onSelectFilter = viewModel::setHistoryFilter,
                                 onSettleTicket = viewModel::settlePendingTicket,
+                                onRequestCashOut = viewModel::requestCashOut,
                                 onGoToMatches = { viewModel.selectTab(AppTab.MATCHES) }
                             )
 
@@ -252,7 +253,7 @@ fun MonBetScreen(
                                 uiState = uiState,
                                 onOpenCountryPicker = { viewModel.openCountryPicker(forAuth = false) },
                                 onToggleHideBalances = viewModel::toggleHideBalances,
-                                onDeposit = viewModel::simulateDeposit,
+                                onDeposit = viewModel::requestDeposit,
                                 onWithdraw = viewModel::requestWithdraw,
                                 sanitizeAmount = viewModel::sanitizeDecimal
                             )
@@ -317,6 +318,8 @@ fun MonBetScreen(
             mode = mode,
             selectedCountryIso = uiState.selectedCountryIso,
             initialPromoCode = uiState.userProfile.usedPromoCode,
+            lockedOutSeconds = uiState.authLockedOutSeconds,
+            isSubmitting = uiState.isAuthSubmitting,
             onOpenCountryPicker = { viewModel.openCountryPicker(forAuth = true) },
             onSubmitAuth = viewModel::completeDemoAuth,
             onDismiss = viewModel::closeAuthModal
@@ -355,8 +358,62 @@ fun MonBetScreen(
         )
     }
 
+    uiState.pendingDeposit?.let { pending ->
+        if (uiState.pinFlowMode == null) {
+            val freeAutoLine = stringResource(
+                R.string.deposit_confirm_free_auto_line,
+                uiState.selectedCurrency.code
+            )
+            val bonusLine = if (pending.bonusAmount > 0.0) {
+                stringResource(
+                    R.string.deposit_confirm_bonus_line,
+                    MonBetFormatter.formatCurrency(pending.bonusAmount, uiState.selectedCurrency)
+                )
+            } else ""
+            val pinLine = if (uiState.hasPinEnabled) {
+                stringResource(R.string.deposit_confirm_pin_note)
+            } else ""
+            val projected = MonBetFormatter.formatCurrency(
+                uiState.activeBalance + pending.parsedAmount,
+                uiState.selectedCurrency
+            )
+            AlertDialog(
+                onDismissRequest = viewModel::cancelPendingDeposit,
+                title = { Text(stringResource(R.string.deposit_confirm_title)) },
+                text = {
+                    Text(
+                        stringResource(
+                            R.string.deposit_confirm_body,
+                            MonBetFormatter.formatCurrency(pending.parsedAmount, uiState.selectedCurrency),
+                            pending.wallet.name,
+                            pending.maskedPhone,
+                            projected,
+                            freeAutoLine + bonusLine + pinLine
+                        )
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = viewModel::confirmPendingDeposit,
+                        modifier = Modifier.testTag("confirm_deposit_dialog_btn")
+                    ) {
+                        Text(stringResource(R.string.action_confirm))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = viewModel::cancelPendingDeposit) {
+                        Text(stringResource(R.string.pin_cancel))
+                    }
+                }
+            )
+        }
+    }
+
     uiState.pendingWithdrawal?.let { pending ->
         if (uiState.pinFlowMode == null) {
+            val providerLabel = if (pending.maskedPhone.isNotBlank()) {
+                "${pending.wallet.name} (${pending.maskedPhone})"
+            } else pending.wallet.name
             AlertDialog(
                 onDismissRequest = viewModel::cancelPendingWithdrawal,
                 title = { Text(stringResource(R.string.withdraw_confirm_title)) },
@@ -365,7 +422,7 @@ fun MonBetScreen(
                         stringResource(
                             R.string.withdraw_confirm_body,
                             MonBetFormatter.formatCurrency(pending.parsedAmount, uiState.selectedCurrency),
-                            pending.wallet.name
+                            providerLabel
                         )
                     )
                 },
@@ -384,6 +441,37 @@ fun MonBetScreen(
                 }
             )
         }
+    }
+
+    uiState.pendingCashOut?.let { pending ->
+        AlertDialog(
+            onDismissRequest = viewModel::cancelPendingCashOut,
+            title = { Text(stringResource(R.string.cashout_confirm_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.cashout_confirm_body,
+                        pending.ticketId,
+                        MonBetFormatter.formatCurrency(pending.stakeAmount, pending.currency),
+                        MonBetFormatter.formatCurrency(pending.appRetentionAmount, pending.currency),
+                        MonBetFormatter.formatCurrency(pending.userRecoveryAmount, pending.currency)
+                    )
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = viewModel::confirmPendingCashOut,
+                    modifier = Modifier.testTag("confirm_cashout_dialog_btn")
+                ) {
+                    Text(stringResource(R.string.action_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::cancelPendingCashOut) {
+                    Text(stringResource(R.string.pin_cancel))
+                }
+            }
+        )
     }
 
     uiState.comparisonMatch?.let { matchToCompare ->

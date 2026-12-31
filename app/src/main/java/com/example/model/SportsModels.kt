@@ -22,14 +22,25 @@ enum class PinFlowMode {
     UNLOCK_APP,
     SETUP_NEW,
     DISABLE_EXISTING,
-    CONFIRM_WITHDRAW
+    CONFIRM_WITHDRAW,
+    CONFIRM_DEPOSIT
 }
 
 @Immutable
 data class PendingWithdrawal(
     val wallet: WalletMethod,
     val rawAmount: String,
-    val parsedAmount: Double
+    val parsedAmount: Double,
+    val maskedPhone: String = ""
+)
+
+@Immutable
+data class PendingDeposit(
+    val wallet: WalletMethod,
+    val rawAmount: String,
+    val parsedAmount: Double,
+    val bonusAmount: Double,
+    val maskedPhone: String = ""
 )
 
 enum class SportCategory(@StringRes val labelRes: Int) {
@@ -82,14 +93,16 @@ data class BookmakerOdds(
 enum class BetTicketStatus {
     PENDING,
     WON,
-    LOST
+    LOST,
+    CASHED_OUT
 }
 
 enum class BetHistoryFilter(@StringRes val labelRes: Int) {
     ALL(R.string.history_filter_all),
     PENDING(R.string.history_filter_pending),
     WON(R.string.history_filter_won),
-    LOST(R.string.history_filter_lost)
+    LOST(R.string.history_filter_lost),
+    CASHED_OUT(R.string.history_filter_cashed_out)
 }
 
 enum class GameSection(@StringRes val labelRes: Int) {
@@ -102,6 +115,11 @@ enum class Currency(
     val code: String,
     @StringRes val labelRes: Int,
     val quickStakes: List<Long>,
+    val quickDeposits: List<Long>,
+    val minStake: Double,
+    val minCashOutStake: Double,
+    val minDeposit: Double,
+    val maxDeposit: Double,
     val maxStake: Double,
     val maxPayout: Double,
     val defaultDemoBalance: Double,
@@ -111,7 +129,12 @@ enum class Currency(
     CDF(
         code = "CDF",
         labelRes = R.string.currency_cdf,
-        quickStakes = listOf(1000L, 5000L, 10000L),
+        quickStakes = listOf(500L, 1_000L, 5_000L, 10_000L),
+        quickDeposits = listOf(1_000L, 5_000L, 10_000L, 25_000L),
+        minStake = 500.0,
+        minCashOutStake = 5_000.0,
+        minDeposit = 1_000.0,
+        maxDeposit = 5_000_000.0,
         maxStake = 500_000.0,
         maxPayout = 10_000_000.0,
         defaultDemoBalance = 50_000.0,
@@ -121,7 +144,12 @@ enum class Currency(
     USD(
         code = "USD",
         labelRes = R.string.currency_usd,
-        quickStakes = listOf(5L, 10L, 25L),
+        quickStakes = listOf(1L, 5L, 10L, 25L),
+        quickDeposits = listOf(1L, 5L, 10L, 25L),
+        minStake = 0.50,
+        minCashOutStake = 2.0,
+        minDeposit = 1.0,
+        maxDeposit = 2_000.0,
         maxStake = 200.0,
         maxPayout = 5_000.0,
         defaultDemoBalance = 20.0,
@@ -199,6 +227,27 @@ data class BetTicketRecord(
     val picksSummary: List<String>
 )
 
+object CashOutPolicy {
+    const val APP_RETENTION_RATE = 0.80
+    const val USER_RECOVERY_RATE = 0.20
+
+    fun isEligible(ticket: BetTicketRecord): Boolean =
+        ticket.status == BetTicketStatus.PENDING &&
+            ticket.stakeAmount >= ticket.currency.minCashOutStake
+
+    fun userRecoveryAmount(stake: Double): Double = stake * USER_RECOVERY_RATE
+    fun appRetentionAmount(stake: Double): Double = stake * APP_RETENTION_RATE
+}
+
+@Immutable
+data class PendingCashOut(
+    val ticketId: String,
+    val stakeAmount: Double,
+    val currency: Currency,
+    val userRecoveryAmount: Double,
+    val appRetentionAmount: Double
+)
+
 enum class DemoAuthMode(@StringRes val titleRes: Int) {
     LOGIN(R.string.modal_login_title),
     REGISTER(R.string.modal_register_title)
@@ -209,7 +258,8 @@ enum class WalletOperationType {
     WITHDRAW,
     BONUS,
     BET_SIMULATION,
-    WIN_SIMULATION
+    WIN_SIMULATION,
+    CASH_OUT
 }
 
 @Immutable
@@ -276,6 +326,14 @@ data class MonBetUiState(
     val pinRemainingAttempts: Int = 5,
     val isSettingsOpen: Boolean = false,
     val pendingWithdrawal: PendingWithdrawal? = null,
+    val pendingDeposit: PendingDeposit? = null,
+    val pendingCashOut: PendingCashOut? = null,
+    val walletFormResetCount: Int = 0,
+    val hasLocalAccountPassword: Boolean = false,
+    val isCloudAccountSynced: Boolean = false,
+    val isAuthSubmitting: Boolean = false,
+    val authLockedOutSeconds: Int = 0,
+    val authRemainingAttempts: Int = 5,
     val dailyLimitCdf: Double = 0.0,
     val dailyLimitUsd: Double = 0.0,
     val dailyStakedCdf: Double = 0.0,
@@ -347,6 +405,7 @@ data class MonBetUiState(
             BetHistoryFilter.PENDING -> betHistory.filter { it.status == BetTicketStatus.PENDING }
             BetHistoryFilter.WON -> betHistory.filter { it.status == BetTicketStatus.WON }
             BetHistoryFilter.LOST -> betHistory.filter { it.status == BetTicketStatus.LOST }
+            BetHistoryFilter.CASHED_OUT -> betHistory.filter { it.status == BetTicketStatus.CASHED_OUT }
         }
 
     val combinedOdds: Double
@@ -376,6 +435,12 @@ data class MonBetUiState(
 
     val isStakeOverCap: Boolean
         get() = (parsedStake ?: 0.0) > selectedCurrency.maxStake
+
+    val isStakeBelowMin: Boolean
+        get() {
+            val stake = parsedStake ?: return false
+            return stake > 0.0 && stake < selectedCurrency.minStake
+        }
 }
 
 object PromoCodeHelper {

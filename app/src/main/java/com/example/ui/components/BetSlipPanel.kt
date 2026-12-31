@@ -297,7 +297,21 @@ private fun BetSlipInnerContent(
                     color = MaterialTheme.colorScheme.primary
                 )
             },
-            isError = uiState.isStakeOverCap || uiState.isPayoutOverCap,
+            isError = uiState.isStakeBelowMin || uiState.isStakeOverCap || uiState.isPayoutOverCap,
+            supportingText = {
+                val minText = MonBetFormatter.formatCurrency(uiState.selectedCurrency.minStake, uiState.selectedCurrency)
+                val maxText = MonBetFormatter.formatCurrency(uiState.selectedCurrency.maxStake, uiState.selectedCurrency)
+                Text(
+                    text = if (uiState.isStakeBelowMin) {
+                        stringResource(R.string.error_min_stake, minText)
+                    } else {
+                        stringResource(R.string.slip_stake_limits_helper, minText, maxText)
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (uiState.isStakeBelowMin) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             shape = RoundedCornerShape(12.dp),
@@ -312,12 +326,12 @@ private fun BetSlipInnerContent(
                 .testTag("stake_input")
         )
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(6.dp))
 
-        // Quick stake preset buttons
+        // Quick stake preset buttons (starts at 500 CDF)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             uiState.selectedCurrency.quickStakes.forEach { preset ->
                 val isCurrent = uiState.stakeInput == preset.toString()
@@ -339,7 +353,7 @@ private fun BetSlipInnerContent(
                         modifier = Modifier.padding(horizontal = 4.dp)
                     ) {
                         Text(
-                            text = "${MonBetFormatter.formatQuickStake(preset)} ${uiState.selectedCurrency.code}",
+                            text = MonBetFormatter.formatQuickStake(preset),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = if (isCurrent) colors.accentLime else MaterialTheme.colorScheme.onSurface,

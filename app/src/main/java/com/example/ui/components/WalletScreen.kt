@@ -74,14 +74,15 @@ fun WalletScreen(
     uiState: MonBetUiState,
     onOpenCountryPicker: () -> Unit,
     onToggleHideBalances: () -> Unit,
-    onDeposit: (WalletMethod, String) -> Boolean,
-    onWithdraw: (WalletMethod, String) -> Boolean,
+    onDeposit: (WalletMethod, String, String) -> Boolean,
+    onWithdraw: (WalletMethod, String, String) -> Boolean,
     sanitizeAmount: (String) -> String,
     modifier: Modifier = Modifier
 ) {
     val colors = MonBetThemeDefaults.colors
     val country = uiState.selectedCountry
     val wallets = country.wallets
+    val currency = uiState.selectedCurrency
 
     var isDepositMode by remember { mutableStateOf(true) }
     var selectedWallet by remember(country.iso) { mutableStateOf(wallets.first()) }
@@ -96,8 +97,18 @@ fun WalletScreen(
         }
     }
 
+    LaunchedEffect(uiState.walletFormResetCount) {
+        if (uiState.walletFormResetCount > 0) {
+            amountInput = ""
+        }
+    }
+
     val parsedAmount = amountInput.replace(',', '.').toDoubleOrNull() ?: 0.0
-    val estimatedBonus = if (isDepositMode && parsedAmount > 0.0 && uiState.userProfile.usedPromoCode.isNotEmpty()) {
+    val isAmountBelowMin = amountInput.isNotBlank() && parsedAmount > 0.0 && parsedAmount < (if (isDepositMode) currency.minDeposit else currency.minStake)
+    val isAmountOverMax = isDepositMode && parsedAmount > currency.maxDeposit
+    val isWithdrawOverBalance = !isDepositMode && parsedAmount > uiState.activeBalance
+    val hasAmountError = isAmountBelowMin || isAmountOverMax || isWithdrawOverBalance
+    val estimatedBonus = if (isDepositMode && parsedAmount >= currency.minDeposit && uiState.userProfile.usedPromoCode.isNotEmpty()) {
         parsedAmount * PromoCodeHelper.REFERRAL_BONUS_RATE
     } else {
         0.0
@@ -293,7 +304,27 @@ fun WalletScreen(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    if (isDepositMode) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = colors.accentLime.copy(alpha = 0.20f),
+                            border = BorderStroke(1.dp, colors.accentLime.copy(alpha = 0.65f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("wallet_free_auto_badge")
+                        ) {
+                            Text(
+                                text = stringResource(R.string.wallet_free_auto_badge),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
 
                     Text(
                         text = stringResource(R.string.wallet_methods_title, country.nameFr),
@@ -413,9 +444,30 @@ fun WalletScreen(
                         placeholder = { Text(stringResource(R.string.wallet_amount_placeholder)) },
                         suffix = {
                             Text(
-                                text = uiState.selectedCurrency.code,
+                                text = currency.code,
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        isError = hasAmountError,
+                        supportingText = {
+                            val minDepositLabel = MonBetFormatter.formatCurrency(currency.minDeposit, currency)
+                            val maxDepositLabel = MonBetFormatter.formatCurrency(currency.maxDeposit, currency)
+                            val minWithdrawLabel = MonBetFormatter.formatCurrency(currency.minStake, currency)
+                            val availLabel = MonBetFormatter.formatMoney(uiState.activeBalance, currency, uiState.hideBalances)
+                            val text = when {
+                                isDepositMode && isAmountBelowMin -> stringResource(R.string.wallet_error_min_deposit, minDepositLabel)
+                                isDepositMode && isAmountOverMax -> stringResource(R.string.wallet_error_max_deposit, maxDepositLabel)
+                                !isDepositMode && isAmountBelowMin -> stringResource(R.string.wallet_error_min_withdraw, minWithdrawLabel)
+                                isWithdrawOverBalance -> stringResource(R.string.wallet_error_withdraw_balance)
+                                isDepositMode -> stringResource(R.string.wallet_min_deposit_helper, minDepositLabel, maxDepositLabel)
+                                else -> stringResource(R.string.wallet_min_withdraw_helper, minWithdrawLabel, availLabel)
+                            }
+                            Text(
+                                text = text,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (hasAmountError) MaterialTheme.colorScheme.error
+                                else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         },
                         singleLine = true,
@@ -426,29 +478,36 @@ fun WalletScreen(
                             .testTag("wallet_amount_input")
                     )
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
-                    // Quick amount presets
+                    // Quick amount presets (Deposit starts at 1 000 CDF; Withdraw starts at 500 CDF)
+                    val presets = if (isDepositMode) currency.quickDeposits else currency.quickStakes
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        uiState.selectedCurrency.quickStakes.forEach { preset ->
+                        presets.forEach { preset ->
+                            val isSelected = amountInput == preset.toString()
                             Surface(
-                                onClick = { amountInput = (preset * 2).toString() },
+                                onClick = { amountInput = preset.toString() },
                                 shape = RoundedCornerShape(10.dp),
-                                color = colors.chipUnselectedBg,
-                                border = BorderStroke(1.dp, colors.cardBorder),
+                                color = if (isSelected) colors.headerContainer else colors.chipUnselectedBg,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isSelected) colors.headerContainer else colors.cardBorder
+                                ),
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = 48.dp)
+                                    .testTag("wallet_preset_$preset")
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Text(
-                                        text = "${MonBetFormatter.formatQuickStake(preset * 2)} ${uiState.selectedCurrency.code}",
+                                        text = MonBetFormatter.formatQuickStake(preset),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface,
+                                        color = if (isSelected) colors.accentLime
+                                        else MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1
                                     )
                                 }
@@ -489,13 +548,10 @@ fun WalletScreen(
 
                     Button(
                         onClick = {
-                            val ok = if (isDepositMode) {
-                                onDeposit(selectedWallet, amountInput)
+                            if (isDepositMode) {
+                                onDeposit(selectedWallet, walletPhone, amountInput)
                             } else {
-                                onWithdraw(selectedWallet, amountInput)
-                            }
-                            if (ok) {
-                                amountInput = ""
+                                onWithdraw(selectedWallet, walletPhone, amountInput)
                             }
                         },
                         shape = RoundedCornerShape(12.dp),
@@ -587,13 +643,15 @@ private fun TransactionRow(tx: WalletTransaction) {
     val colors = MonBetThemeDefaults.colors
     val isPositive = tx.type == WalletOperationType.DEPOSIT ||
         tx.type == WalletOperationType.BONUS ||
-        tx.type == WalletOperationType.WIN_SIMULATION
+        tx.type == WalletOperationType.WIN_SIMULATION ||
+        tx.type == WalletOperationType.CASH_OUT
     val icon = when (tx.type) {
         WalletOperationType.DEPOSIT -> Icons.Rounded.ArrowDownward
         WalletOperationType.WITHDRAW -> Icons.Rounded.ArrowUpward
         WalletOperationType.BONUS -> Icons.Rounded.CardGiftcard
         WalletOperationType.BET_SIMULATION -> Icons.Rounded.ConfirmationNumber
         WalletOperationType.WIN_SIMULATION -> Icons.Rounded.ArrowDownward
+        WalletOperationType.CASH_OUT -> Icons.Rounded.AccountBalanceWallet
     }
     val accent = if (isPositive) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
 

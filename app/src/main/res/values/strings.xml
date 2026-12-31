@@ -409,6 +409,59 @@
     <string name="odds_api_banner_live">Monde entier • Flux réel (%1$d matchs)</string>
     <string name="odds_api_banner_sim">Monde entier • Test (%1$d matchs, %2$d continents)</string>
 
+    <!-- Security: Passwords, Deposits (min 1 000 CDF) & Stakes (min 500 CDF) -->
+    <string name="auth_password_label">Mot de passe sécurisé</string>
+    <string name="auth_password_placeholder">8+ caractères, lettres et chiffres</string>
+    <string name="auth_password_confirm_label">Confirmer le mot de passe</string>
+    <string name="auth_password_confirm_placeholder">Retapez le même mot de passe</string>
+    <string name="auth_password_hint">Haché localement (PBKDF2-SHA256) • Jamais stocké en clair</string>
+    <string name="auth_password_strength_weak">Sécurité : Faible</string>
+    <string name="auth_password_strength_medium">Sécurité : Moyenne</string>
+    <string name="auth_password_strength_strong">Sécurité : Forte</string>
+    <string name="cd_toggle_password">Afficher ou masquer le mot de passe</string>
+    <string name="auth_error_password_policy">Le mot de passe doit contenir au moins 8 caractères avec des lettres et des chiffres.</string>
+    <string name="auth_error_password_mismatch">Les deux mots de passe ne correspondent pas.</string>
+    <string name="auth_error_login_invalid">Numéro ou mot de passe incorrect. Essais restants : %1$d.</string>
+    <string name="auth_error_login_no_account">Aucun compte local enregistré. Utilisez d\'abord l\'onglet Inscription.</string>
+    <string name="auth_error_login_locked">Trop de tentatives. Réessayez dans %1$d s.</string>
+    <string name="auth_register_success">Compte sécurisé créé ! Votre mot de passe est chiffré localement.</string>
+    <string name="auth_login_success">Connexion sécurisée réussie.</string>
+    <string name="wallet_min_deposit_helper">Dépôt autorisé : de %1$s à %2$s (protégé par confirmation).</string>
+    <string name="wallet_min_withdraw_helper">Retrait min. : %1$s • Disponible : %2$s</string>
+    <string name="wallet_error_min_deposit">Le dépôt minimum autorisé est de %1$s.</string>
+    <string name="wallet_error_max_deposit">Le dépôt maximum par opération est de %1$s.</string>
+    <string name="wallet_error_min_withdraw">Le retrait minimum autorisé est de %1$s.</string>
+    <string name="wallet_error_phone">Entrez un numéro Mobile Money valide (au moins 6 chiffres).</string>
+    <string name="wallet_error_too_fast">Veuillez patienter un instant avant une nouvelle opération.</string>
+    <string name="deposit_confirm_title">Confirmer le dépôt (sécurisé)</string>
+    <string name="deposit_confirm_body">Déposer %1$s via %2$s (%3$s) ?\nNouveau solde prévu : %4$s%5$s</string>
+    <string name="deposit_confirm_bonus_line">\nBonus parrainage inclus : + %1$s</string>
+    <string name="deposit_confirm_pin_note">\nVotre code PIN sera demandé à l\'étape suivante.</string>
+    <string name="pin_deposit_title">Valider le dépôt</string>
+    <string name="pin_deposit_subtitle">Entrez votre code PIN pour autoriser ce dépôt sécurisé.</string>
+    <string name="slip_stake_limits_helper">Mise autorisée : de %1$s à %2$s</string>
+    <string name="error_min_stake">La mise minimale est de %1$s.</string>
+    <string name="wallet_go_deposit_hint">Solde insuffisant : effectuez d\'abord un dépôt (min. %1$s).</string>
+    <string name="wallet_tx_ref_suffix"> • Réf %1$s</string>
+
+    <!-- Cash-Out (mise >= 5 000 CDF, partage 20 % joueur / 80 % application) & Free Automatic Deposits -->
+    <string name="history_filter_cashed_out">Récupérés</string>
+    <string name="history_status_cashed_out">Cash-out 20%%</string>
+    <string name="cashout_action_button">Récupérer %1$s (20%%)</string>
+    <string name="cashout_locked_hint">Cash-out réservé aux mises d\'au moins %1$s (les mises inférieures ne sont pas récupérables).</string>
+    <string name="cashout_confirm_title">Confirmer le Cash-out</string>
+    <string name="cashout_confirm_body">Ticket #%1$s\nMise initiale : %2$s\n\nPart retenue par l\'application (80%%) : %3$s\nMontant crédité sur votre solde (20%%) : %4$s\n\nCette action est définitive.</string>
+    <string name="cashout_success_toast">Cash-out effectué : %1$s crédités (20%% récupérés, 80%% retenus).</string>
+    <string name="cashout_error_min_stake">Le Cash-out est uniquement disponible pour les paris d\'au moins %1$s.</string>
+    <string name="wallet_tx_cashout">Cash-out ticket #%1$s (20%%)</string>
+    <string name="wallet_free_auto_badge">Gratuit (0 frais) • Crédit automatique instantané</string>
+    <string name="deposit_confirm_free_auto_line">\nFrais Mobile Money : Gratuit (0 %1$s) • Automatique</string>
+    <string name="wallet_success_deposit_auto">Dépôt gratuit validé automatiquement ! Crédit instantané.</string>
+    <string name="supabase_cloud_account_synced">Compte &amp; tickets synchronisés sur le serveur Supabase</string>
+    <string name="supabase_cloud_account_local">Compte local — Ajoutez SUPABASE_ANON_KEY dans Secrets pour synchroniser tous les utilisateurs.</string>
+    <string name="supabase_auth_register_ok">Compte créé et connecté au serveur Supabase !</string>
+    <string name="supabase_auth_login_ok">Connecté à Supabase — Historique et soldes synchronisés.</string>
+
     <!-- Footer -->
     <string name="footer_legal">© 2026 MON BET — Prototype de démonstration indépendant. Strictement interdit aux moins de 18 ans. Jouez de manière responsable.</string>
 </resources>

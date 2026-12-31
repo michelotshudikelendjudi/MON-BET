@@ -355,10 +355,10 @@ private fun CrashDemoGameCard(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Quick stake selector
+            // Quick stake selector (starts at 500 CDF)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 uiState.selectedCurrency.quickStakes.forEach { preset ->
                     val selected = stakeAmount == preset.toDouble()
@@ -373,10 +373,11 @@ private fun CrashDemoGameCard(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
-                                text = "${MonBetFormatter.formatQuickStake(preset)} ${uiState.selectedCurrency.code}",
+                                text = MonBetFormatter.formatQuickStake(preset),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = if (selected) colors.accentLime else MaterialTheme.colorScheme.onSurface
+                                color = if (selected) colors.accentLime else MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1
                             )
                         }
                     }

@@ -25,13 +25,18 @@ import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Phone
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -45,10 +50,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -56,6 +64,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.R
+import com.example.data.PasswordStrength
+import com.example.data.PinSecurityHelper
 import com.example.model.CountryDirectory
 import com.example.model.DemoAuthMode
 import com.example.model.PromoCodeHelper
@@ -70,22 +80,45 @@ fun DemoAuthDialog(
     mode: DemoAuthMode,
     selectedCountryIso: String,
     initialPromoCode: String,
+    lockedOutSeconds: Int,
+    isSubmitting: Boolean,
     onOpenCountryPicker: () -> Unit,
-    onSubmitAuth: (countryIso: String, rawPhone: String, rawPromoOrLink: String) -> Unit,
+    onSubmitAuth: (
+        mode: DemoAuthMode,
+        countryIso: String,
+        rawPhone: String,
+        passwordChars: CharArray,
+        rawPromoOrLink: String,
+        onError: (String) -> Unit,
+        onSuccess: () -> Unit
+    ) -> Unit,
     onDismiss: () -> Unit
 ) {
     val colors = MonBetThemeDefaults.colors
     val country = remember(selectedCountryIso) { CountryDirectory.findByIso(selectedCountryIso) }
 
     var phone by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+    var confirmPasswordVisible by remember { mutableStateOf(false) }
     var promoInput by remember { mutableStateOf(initialPromoCode) }
     var ageConfirmed by remember { mutableStateOf(true) }
-    var errorRes by remember { mutableStateOf<Int?>(null) }
+    var errorPair by remember { mutableStateOf<Pair<Int, String?>?>(null) }
+    var serverErrorMessage by remember { mutableStateOf<String?>(null) }
 
     val extractedPromo = remember(promoInput) { PromoCodeHelper.extractPromoCode(promoInput) }
+    val passwordStrength = remember(password) { PinSecurityHelper.evaluatePasswordStrength(password) }
+    val isLockedOut = mode == DemoAuthMode.LOGIN && lockedOutSeconds > 0
+
+    val dismissSafely = {
+        password = ""
+        confirmPassword = ""
+        onDismiss()
+    }
 
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = dismissSafely,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
@@ -116,7 +149,7 @@ fun DemoAuthDialog(
                         modifier = Modifier.weight(1f)
                     )
                     IconButton(
-                        onClick = onDismiss,
+                        onClick = dismissSafely,
                         modifier = Modifier.testTag("close_auth_dialog_icon")
                     ) {
                         Icon(
@@ -222,7 +255,7 @@ fun DemoAuthDialog(
                     value = phone,
                     onValueChange = {
                         phone = it.filter { ch -> ch.isDigit() || ch == ' ' }.take(15)
-                        errorRes = null
+                        errorPair = null
                     },
                     label = { Text(stringResource(R.string.auth_phone_label)) },
                     placeholder = { Text(stringResource(R.string.auth_phone_placeholder)) },
@@ -248,8 +281,118 @@ fun DemoAuthDialog(
                         .testTag("auth_phone_input")
                 )
 
-                // Promo code / referral link input (especially relevant for registration)
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Secure password input
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = {
+                        password = it.take(64)
+                        errorPair = null
+                    },
+                    label = { Text(stringResource(R.string.auth_password_label)) },
+                    placeholder = { Text(stringResource(R.string.auth_password_placeholder)) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    trailingIcon = {
+                        IconButton(
+                            onClick = { passwordVisible = !passwordVisible },
+                            modifier = Modifier.testTag("auth_password_visibility_toggle")
+                        ) {
+                            Icon(
+                                imageVector = if (passwordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                contentDescription = stringResource(R.string.cd_toggle_password),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    },
+                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    supportingText = if (mode == DemoAuthMode.REGISTER) {
+                        {
+                            Text(
+                                text = stringResource(R.string.auth_password_hint),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                    } else null,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("auth_password_input")
+                )
+
+                // Password strength indicator & confirmation (registration only)
                 if (mode == DemoAuthMode.REGISTER) {
+                    if (password.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        val (progress, barColor, labelRes) = when (passwordStrength) {
+                            PasswordStrength.WEAK -> Triple(0.33f, MaterialTheme.colorScheme.error, R.string.auth_password_strength_weak)
+                            PasswordStrength.MEDIUM -> Triple(0.66f, Color(0xFFD98A1C), R.string.auth_password_strength_medium)
+                            PasswordStrength.STRONG -> Triple(1.0f, MaterialTheme.colorScheme.primary, R.string.auth_password_strength_strong)
+                        }
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            LinearProgressIndicator(
+                                progress = { progress },
+                                color = barColor,
+                                trackColor = colors.chipUnselectedBg,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(5.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = stringResource(labelRes),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = barColor
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    OutlinedTextField(
+                        value = confirmPassword,
+                        onValueChange = {
+                            confirmPassword = it.take(64)
+                            errorPair = null
+                        },
+                        label = { Text(stringResource(R.string.auth_password_confirm_label)) },
+                        placeholder = { Text(stringResource(R.string.auth_password_confirm_placeholder)) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Lock,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        trailingIcon = {
+                            IconButton(onClick = { confirmPasswordVisible = !confirmPasswordVisible }) {
+                                Icon(
+                                    imageVector = if (confirmPasswordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                    contentDescription = stringResource(R.string.cd_toggle_password),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        },
+                        visualTransformation = if (confirmPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                        isError = confirmPassword.isNotEmpty() && confirmPassword != password,
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("auth_password_confirm_input")
+                    )
+
                     Spacer(modifier = Modifier.height(12.dp))
                     OutlinedTextField(
                         value = promoInput,
@@ -297,7 +440,7 @@ fun DemoAuthDialog(
                         .heightIn(min = 48.dp)
                         .clickable {
                             ageConfirmed = !ageConfirmed
-                            errorRes = null
+                            errorPair = null
                         },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -305,7 +448,7 @@ fun DemoAuthDialog(
                         checked = ageConfirmed,
                         onCheckedChange = {
                             ageConfirmed = it
-                            errorRes = null
+                            errorPair = null
                         },
                         modifier = Modifier.testTag("auth_age_checkbox")
                     )
@@ -316,13 +459,28 @@ fun DemoAuthDialog(
                     )
                 }
 
-                errorRes?.let { resId ->
+                val activeLocalError = if (isLockedOut) {
+                    R.string.auth_error_login_locked to lockedOutSeconds.toString()
+                } else {
+                    errorPair
+                }
+                val displayedError = when {
+                    isLockedOut -> stringResource(R.string.auth_error_login_locked, lockedOutSeconds.toString())
+                    serverErrorMessage != null -> serverErrorMessage
+                    activeLocalError != null -> {
+                        val (resId, arg) = activeLocalError
+                        if (arg != null) stringResource(resId, arg) else stringResource(resId)
+                    }
+                    else -> null
+                }
+                displayedError?.let { text ->
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = stringResource(resId),
+                        text = text,
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.error
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.testTag("auth_error_text")
                     )
                 }
 
@@ -330,13 +488,40 @@ fun DemoAuthDialog(
 
                 Button(
                     onClick = {
+                        serverErrorMessage = null
                         val digits = phone.filter { it.isDigit() }
                         when {
-                            digits.length < 6 -> errorRes = R.string.auth_error_phone
-                            !ageConfirmed -> errorRes = R.string.auth_error_age
-                            else -> onSubmitAuth(country.iso, digits, promoInput)
+                            isLockedOut -> errorPair = R.string.auth_error_login_locked to lockedOutSeconds.toString()
+                            digits.length < 6 -> errorPair = R.string.auth_error_phone to null
+                            !ageConfirmed -> errorPair = R.string.auth_error_age to null
+                            mode == DemoAuthMode.REGISTER && !PinSecurityHelper.meetsPasswordPolicy(password) ->
+                                errorPair = R.string.auth_error_password_policy to null
+                            mode == DemoAuthMode.REGISTER && password != confirmPassword ->
+                                errorPair = R.string.auth_error_password_mismatch to null
+                            mode == DemoAuthMode.LOGIN && password.isEmpty() ->
+                                errorPair = R.string.auth_error_password_policy to null
+                            else -> {
+                                errorPair = null
+                                val chars = password.toCharArray()
+                                onSubmitAuth(
+                                    mode,
+                                    country.iso,
+                                    digits,
+                                    chars,
+                                    promoInput,
+                                    { msg ->
+                                        serverErrorMessage = msg
+                                        password = ""
+                                    },
+                                    {
+                                        password = ""
+                                        confirmPassword = ""
+                                    }
+                                )
+                            }
                         }
                     },
+                    enabled = !isLockedOut && !isSubmitting,
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.accentLime,
@@ -347,13 +532,21 @@ fun DemoAuthDialog(
                         .heightIn(min = 50.dp)
                         .testTag("auth_submit_button")
                 ) {
-                    Text(
-                        text = stringResource(
-                            if (mode == DemoAuthMode.REGISTER) R.string.auth_submit_register
-                            else R.string.auth_submit_login
-                        ),
-                        style = MaterialTheme.typography.labelLarge
-                    )
+                    if (isSubmitting) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
+                            color = colors.onAccentLime
+                        )
+                    } else {
+                        Text(
+                            text = stringResource(
+                                if (mode == DemoAuthMode.REGISTER) R.string.auth_submit_register
+                                else R.string.auth_submit_login
+                            ),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
                 }
             }
         }
