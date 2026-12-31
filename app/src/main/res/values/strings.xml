@@ -1,0 +1,414 @@
+<resources>
+    <string name="app_name">Mon Bet</string>
+    <string name="brand_mon">MON</string>
+    <string name="brand_bet">BET</string>
+    <string name="badge_18_plus">18+</string>
+    <string name="cd_brand_logo">Logo Mon Bet</string>
+    <string name="cd_hero_stadium">Stade de nuit illuminé en vert</string>
+    <string name="cd_remove_selection">Retirer la sélection %1$s</string>
+    <string name="cd_currency_selector">Choisir la devise : %1$s</string>
+    <string name="cd_close_dialog">Fermer la fenêtre</string>
+    <string name="cd_bet_slip_badge">%1$d sélections dans le bulletin</string>
+    <string name="cd_sport_icon">Icône %1$s</string>
+    <string name="cd_notice_info">Avertissement mode test</string>
+    <string name="cd_country_picker">Choisir le pays et l\'indicatif</string>
+    <string name="cd_copy_code">Copier le code promo</string>
+    <string name="cd_copy_link">Copier le lien de parrainage</string>
+    <string name="cd_share_link">Partager le lien de parrainage</string>
+    <string name="cd_refresh_odds">Actualiser les matchs et cotes</string>
+
+    <!-- Navigation (5 concise tabs) -->
+    <string name="nav_matches">Matchs</string>
+    <string name="nav_games">Jeux</string>
+    <string name="nav_history">Paris</string>
+    <string name="nav_wallet">Caisse</string>
+    <string name="nav_referral">Bonus</string>
+
+    <!-- Actions -->
+    <string name="action_login">Connexion</string>
+    <string name="action_register">Inscription</string>
+    <string name="action_logout">Déconnexion</string>
+    <string name="action_close">Fermer</string>
+    <string name="action_confirm">Confirmer</string>
+    <string name="action_test_slip">Tester mon bulletin</string>
+    <string name="action_view_slip">Bulletin</string>
+    <string name="action_clear_slip">Vider</string>
+    <string name="action_keep_editing">Continuer</string>
+    <string name="action_copy">Copier</string>
+    <string name="action_share">Partager</string>
+    <string name="action_deposit">Dépôt</string>
+    <string name="action_withdraw">Retrait</string>
+    <string name="action_submit_deposit">Simuler le dépôt</string>
+    <string name="action_submit_withdraw">Simuler le retrait</string>
+    <string name="action_change_country">Changer de pays</string>
+    <string name="action_refresh">Actualiser</string>
+    <string name="action_go_matches">Voir les matchs</string>
+    <string name="action_settle_ticket">Simuler le résultat</string>
+    <string name="action_play_virtual">Lancer le match</string>
+    <string name="action_play_crash">Lancer la partie</string>
+    <string name="action_cashout">Encaisser</string>
+    <string name="action_submit_jackpot">Valider le jackpot (test)</string>
+
+    <!-- Currencies -->
+    <string name="currency_cdf">CDF</string>
+    <string name="currency_usd">USD</string>
+
+    <!-- Age Gate (18+) -->
+    <string name="age_gate_title">Accès réservé aux adultes (18+)</string>
+    <string name="age_gate_subtitle">MON BET est strictement interdit aux personnes de moins de 18 ans. Veuillez confirmer votre âge avant de continuer.</string>
+    <string name="age_gate_notice">MODE TEST : toutes les mises, cotes, bonus et transactions sont fictifs. Aucun argent réel n\'est engagé.</string>
+    <string name="age_gate_confirm_btn">J\'ai 18 ans ou plus</string>
+    <string name="age_gate_deny_btn">J\'ai moins de 18 ans</string>
+    <string name="age_denied_title">Accès refusé</string>
+    <string name="age_denied_body">Conformément aux règles de protection des mineurs, cette application est strictement interdite aux personnes de moins de 18 ans.</string>
+    <string name="age_denied_retry">Revenir à la vérification</string>
+
+    <!-- Sports & Scopes -->
+    <string name="sport_all">À la une</string>
+    <string name="sport_football">Football</string>
+    <string name="sport_basketball">Basketball</string>
+    <string name="sport_tennis">Tennis</string>
+    <string name="sport_volleyball">Volleyball</string>
+    <string name="sport_handball">Handball</string>
+    <string name="sport_rugby">Rugby</string>
+    <string name="sport_hockey">Hockey</string>
+    <string name="sport_esports">eSports</string>
+    <string name="scope_all">Tous</string>
+    <string name="scope_national">National / Afrique</string>
+    <string name="scope_international">International</string>
+    <string name="filter_live_only">En direct (sim.)</string>
+
+    <!-- Hero & Notice -->
+    <string name="hero_badge">18+ • MODE TEST</string>
+    <string name="hero_title">Bienvenue sur MON BET</string>
+    <string name="hero_subtitle">Le sport. Votre passion.</string>
+    <string name="hero_tagline">Matchs d\'Afrique, internationaux et jeux.</string>
+    <string name="notice_title">MODE TEST :</string>
+    <string name="notice_body">données, cotes actualisées, jeux et paiements sont simulés localement. Ce prototype n\'est affilié à aucun opérateur externe et n\'engage aucun argent réel.</string>
+
+    <!-- Match of the Day & Refresh -->
+    <string name="motd_badge">MATCH DU JOUR</string>
+    <string name="motd_title">Affiches du jour</string>
+    <string name="live_badge">EN DIRECT</string>
+    <string name="last_updated_label">Actualisé : %1$s</string>
+    <string name="odds_refreshed_toast">Matchs et cotes fictifs actualisés.</string>
+
+    <!-- Matches -->
+    <string name="section_matches">Matchs disponibles</string>
+    <string name="section_matches_count">%1$d matchs</string>
+    <string name="section_match_single">1 match</string>
+    <string name="match_vs">VS</string>
+    <string name="odd_label_1">1</string>
+    <string name="odd_label_n">N</string>
+    <string name="odd_label_2">2</string>
+    <string name="odd_desc_1">Victoire %1$s</string>
+    <string name="odd_desc_n">Match nul</string>
+    <string name="odd_desc_2">Victoire %1$s</string>
+    <string name="odds_verified_badge">Cote contrôlée • Marge %1$s%%</string>
+    <string name="empty_sport_title">Aucun match prévu</string>
+    <string name="empty_sport_subtitle">Essayez un autre filtre national, international ou une autre discipline.</string>
+
+    <!-- Leagues -->
+    <string name="league_congo_foot">Linafoot (Fictif RDC)</string>
+    <string name="league_congo_basket">Ligue Basket RDC (Fictif)</string>
+    <string name="league_congo_tennis">Open Afrique (Fictif)</string>
+    <string name="league_congo_volley">Tournoi Volley RDC (Fictif)</string>
+    <string name="league_caf_cl">Coupe d\'Afrique (Fictif)</string>
+    <string name="league_euro_cl">Coupe d\'Europe (Fictif)</string>
+    <string name="league_intl_basket">Tournoi Mondial Basket</string>
+    <string name="league_intl_tennis">Grand Chelem (Fictif)</string>
+    <string name="league_intl_volley">Ligue des Nations Volley</string>
+    <string name="league_handball_af">Coupe Afrique Handball</string>
+    <string name="league_handball_intl">Championnat Mondial Hand</string>
+    <string name="league_rugby_intl">Tournoi International Rugby</string>
+    <string name="league_hockey_intl">Ligue Mondiale Hockey</string>
+    <string name="league_esports_intl">Arène eSports (Fictif)</string>
+
+    <!-- Risk Control / Safeguards -->
+    <string name="risk_banner_title">Protection anti-fraude &amp; plafonds</string>
+    <string name="risk_banner_body">Marge contrôlée sur chaque cote. Mise max : %1$s • Gain max : %2$s.</string>
+    <string name="error_max_stake_exceeded">Mise refusée : plafond max de %1$s pour protéger la trésorerie.</string>
+    <string name="error_max_payout_exceeded">Gain potentiel plafonné à %1$s. Réduisez la mise ou retirez une sélection.</string>
+
+    <!-- Bet Slip -->
+    <string name="slip_title">Bulletin de paris</string>
+    <string name="slip_empty_title">Aucune sélection.</string>
+    <string name="slip_empty_subtitle">Touchez une cote (1, N ou 2) sur un match pour composer votre combiné de test.</string>
+    <string name="slip_odd_prefix">Cote : %1$s</string>
+    <string name="slip_pick_prefix">Choix %1$s</string>
+    <string name="slip_stake_label">Mise fictive</string>
+    <string name="slip_stake_placeholder">Entrer une mise de test</string>
+    <string name="slip_combined_label">Cote combinée</string>
+    <string name="slip_margin_label">Contrôle marge</string>
+    <string name="slip_potential_gain_label">Gain potentiel</string>
+    <string name="slip_max_cap_label">Plafond gain : %1$s</string>
+    <string name="slip_placeholder_dash">-</string>
+    <string name="slip_bar_summary_single">1 sélection • Cote %1$s</string>
+    <string name="slip_bar_summary_plural">%1$d sélections • Cote %2$s</string>
+    <string name="slip_bar_empty">Aucune sélection</string>
+    <string name="slip_bar_gain">Gain : %1$s</string>
+    <string name="error_no_selection">Sélectionnez au moins un match.</string>
+    <string name="error_invalid_stake">Entrez une mise fictive.</string>
+    <string name="error_insufficient_balance">Solde fictif insuffisant. Faites un dépôt de test dans Caisse.</string>
+
+    <!-- Simulation Success Dialog -->
+    <string name="simulation_success_title">Bulletin enregistré !</string>
+    <string name="simulation_success_body">Ticket sauvegardé dans l\'onglet Paris (mode test). Aucun argent réel n\'a été engagé.</string>
+    <string name="simulation_summary_selections">Sélections</string>
+    <string name="simulation_summary_combined">Cote combinée</string>
+    <string name="simulation_summary_stake">Mise fictive</string>
+    <string name="simulation_summary_gain">Gain potentiel</string>
+
+    <!-- Bet History ("Paris") -->
+    <string name="history_title">Historique des paris</string>
+    <string name="history_subtitle">Suivez et simulez le résultat de vos bulletins de test.</string>
+    <string name="history_filter_all">Tous</string>
+    <string name="history_filter_pending">En cours</string>
+    <string name="history_filter_won">Gagnés</string>
+    <string name="history_filter_lost">Perdus</string>
+    <string name="history_status_pending">En cours</string>
+    <string name="history_status_won">Gagné (sim.)</string>
+    <string name="history_status_lost">Perdu (sim.)</string>
+    <string name="history_empty_title">Aucun pari enregistré</string>
+    <string name="history_empty_body">Validez un bulletin depuis l\'onglet Matchs ou Jeux pour voir votre historique ici.</string>
+    <string name="history_ticket_id">Ticket #%1$s</string>
+    <string name="history_won_toast">Ticket gagné en simulation ! Gain fictif crédité.</string>
+    <string name="history_lost_toast">Ticket terminé : perdu en simulation.</string>
+    <string name="history_stat_total">Tickets</string>
+    <string name="history_stat_pending">En cours</string>
+    <string name="history_stat_won">Gagnés</string>
+
+    <!-- Games ("Jeux") -->
+    <string name="games_title">Jeux &amp; Jackpots</string>
+    <string name="games_subtitle">Mini-jeux de démonstration en monnaie fictive uniquement.</string>
+    <string name="games_tab_crash">Multiplicateur</string>
+    <string name="games_tab_jackpot">Jackpot</string>
+    <string name="games_tab_virtual">Virtuel</string>
+
+    <string name="crash_title">Multiplicateur Rapide</string>
+    <string name="crash_subtitle">Encaissez avant l\'arrêt de la courbe pour simuler un gain.</string>
+    <string name="crash_status_ready">Prêt à démarrer</string>
+    <string name="crash_status_running">En cours…</string>
+    <string name="crash_status_cashed">Encaissé à %1$sx ! (+%2$s)</string>
+    <string name="crash_status_crashed">Arrêté à %1$sx !</string>
+
+    <string name="jackpot_title">Jackpot Multi-Matchs</string>
+    <string name="jackpot_subtitle">Pronostiquez les 6 rencontres pour tenter la cagnotte fictive.</string>
+    <string name="jackpot_pool_label">Cagnotte test</string>
+    <string name="jackpot_ticket_cost">Prix du ticket test : %1$s</string>
+    <string name="jackpot_progress">%1$d / %2$d matchs choisis</string>
+    <string name="jackpot_error_incomplete">Sélectionnez un résultat pour les 6 matchs du jackpot.</string>
+    <string name="jackpot_success_toast">Ticket Jackpot ajouté à l\'historique Paris !</string>
+
+    <string name="virtual_title">Ligue Virtuelle</string>
+    <string name="virtual_subtitle">Match de football simulé instantanément avec score fictif.</string>
+    <string name="virtual_result_win">Victoire simulée ! Score %1$d - %2$d (+%3$s)</string>
+    <string name="virtual_result_loss">Perdu en simulation. Score %1$d - %2$d</string>
+
+    <!-- Phone Auth & Country Picker -->
+    <string name="modal_login_title">Connexion par téléphone</string>
+    <string name="modal_register_title">Créer un compte (18+)</string>
+    <string name="modal_demo_notice">Inscription de démonstration stockée uniquement sur cet appareil. Aucun SMS réel n\'est envoyé.</string>
+    <string name="auth_country_label">Pays &amp; indicatif mondial</string>
+    <string name="auth_phone_label">Numéro de téléphone</string>
+    <string name="auth_phone_placeholder">Ex : 812345678</string>
+    <string name="auth_promo_label">Code promo ou lien de parrainage (optionnel)</string>
+    <string name="auth_promo_placeholder">Ex : MONBET26 ou collez un lien</string>
+    <string name="auth_promo_applied">Code « %1$s » détecté : +10%% de bonus fictif sur vos dépôts de test !</string>
+    <string name="auth_age_checkbox">Je confirme avoir 18 ans ou plus.</string>
+    <string name="auth_submit_login">Se connecter (test)</string>
+    <string name="auth_submit_register">S\'inscrire (test)</string>
+    <string name="auth_error_phone">Entrez un numéro de téléphone valide (au moins 6 chiffres).</string>
+    <string name="auth_error_age">Vous devez confirmer avoir 18 ans ou plus.</string>
+    <string name="auth_wallets_preview">Portefeuilles disponibles : %1$s</string>
+    <string name="country_picker_title">Choisir un pays</string>
+    <string name="country_picker_search">Rechercher pays, code ISO ou +243…</string>
+    <string name="country_picker_empty">Aucun pays trouvé.</string>
+    <string name="country_picker_count">%1$d pays et indicatifs</string>
+
+    <!-- Wallet -->
+    <string name="wallet_title">Portefeuille Mobile Money</string>
+    <string name="wallet_subtitle">Méthodes adaptées à votre pays : %1$s</string>
+    <string name="wallet_balance_label">Solde principal (test)</string>
+    <string name="wallet_bonus_label">Bonus parrainage (test)</string>
+    <string name="wallet_methods_title">Portefeuilles disponibles (%1$s)</string>
+    <string name="wallet_amount_label">Montant fictif</string>
+    <string name="wallet_amount_placeholder">Entrer un montant</string>
+    <string name="wallet_phone_label">Numéro du portefeuille</string>
+    <string name="wallet_bonus_preview">Bonus parrainage estimé (+10%%) : %1$s</string>
+    <string name="wallet_no_promo_tip">Ajoutez un code promo dans votre profil pour activer +10%% de bonus fictif.</string>
+    <string name="wallet_history_title">Historique des opérations</string>
+    <string name="wallet_history_empty">Aucune opération simulée pour l\'instant.</string>
+    <string name="wallet_tx_deposit">Dépôt simulé via %1$s</string>
+    <string name="wallet_tx_withdraw">Retrait simulé via %1$s</string>
+    <string name="wallet_tx_bonus">Bonus promo (%1$s)</string>
+    <string name="wallet_tx_bet">Mise test bulletin</string>
+    <string name="wallet_tx_win">Gain simulé ticket #%1$s</string>
+    <string name="wallet_tx_game_bet">Mise mini-jeu (%1$s)</string>
+    <string name="wallet_tx_game_win">Gain mini-jeu (%1$s)</string>
+    <string name="wallet_error_amount">Entrez un montant valide supérieur à 0.</string>
+    <string name="wallet_error_withdraw_balance">Solde principal fictif insuffisant pour ce retrait.</string>
+    <string name="wallet_success_deposit">Dépôt de test crédité avec succès (simulation).</string>
+    <string name="wallet_success_withdraw">Demande de retrait simulée enregistrée.</string>
+    <string name="wallet_disclaimer">Aucune transaction financière réelle. L\'intégration M-Pesa, Orange Money, Airtel Money ou Afrimoney requiert des passerelles agréées et un serveur sécurisé.</string>
+
+    <!-- Referral & Profile -->
+    <string name="referral_title">Parrainage &amp; Code Promo</string>
+    <string name="referral_subtitle">Partagez votre lien et gagnez des bonus sur les dépôts de vos filleuls (mode test).</string>
+    <string name="referral_not_registered_title">Créez votre compte de test</string>
+    <string name="referral_not_registered_body">Enregistrez votre numéro avec l\'indicatif de votre pays pour générer votre code promo et voir vos portefeuilles locaux.</string>
+    <string name="referral_account_title">Compte démo actif</string>
+    <string name="referral_verified_18">18+ vérifié</string>
+    <string name="referral_your_code">Votre code promo</string>
+    <string name="referral_your_link">Votre lien de parrainage</string>
+    <string name="referral_stats_invited">Filleuls inscrits (sim.)</string>
+    <string name="referral_stats_bonus">Bonus cumulés (test)</string>
+    <string name="referral_how_title">Comment fonctionnent les bonus ?</string>
+    <string name="referral_how_1">1. Partagez votre lien contenant votre code promo unique.</string>
+    <string name="referral_how_2">2. Le nouveau joueur (18+) s\'inscrit avec son numéro mondial.</string>
+    <string name="referral_how_3">3. À chaque dépôt simulé, +10%% de bonus est calculé sur le montant.</string>
+    <string name="referral_share_text">Rejoins MON BET (18+, mode test) avec mon code promo %1$s : %2$s</string>
+    <string name="referral_copied_code">Code promo copié !</string>
+    <string name="referral_copied_link">Lien de parrainage copié !</string>
+    <string name="referral_used_code_label">Code promo appliqué à votre compte : %1$s</string>
+    <string name="referral_apply_code_title">Appliquer un code ou lien promo</string>
+
+    <!-- Hosting / Supabase -->
+    <string name="hosting_title">Serveur Supabase &amp; GitHub</string>
+    <string name="hosting_body">GitHub héberge le code et une page web statique. Supabase sert de base de données PostgreSQL : collez supabase_schema.sql dans SQL Editor, puis ajoutez SUPABASE_URL et SUPABASE_ANON_KEY dans le panneau Secrets d\'AI Studio.</string>
+    <string name="supabase_status_not_configured">Non configuré — Mode local actif</string>
+    <string name="supabase_status_checking">Vérification en cours…</string>
+    <string name="supabase_status_connected">Connecté à Supabase (%1$d matchs)</string>
+    <string name="supabase_btn_test">Tester la connexion</string>
+    <string name="supabase_synced_toast">Matchs synchronisés depuis Supabase.</string>
+
+    <!-- Favorites & Odds Movement -->
+    <string name="filter_favorites_only">Favoris</string>
+    <string name="cd_toggle_favorite">Ajouter ou retirer %1$s des favoris</string>
+    <string name="cd_open_settings">Ouvrir les paramètres et la sécurité</string>
+    <string name="cd_toggle_privacy">Afficher ou masquer les soldes</string>
+    <string name="odds_slip_updated_toast">Cotes actualisées — votre bulletin a été mis à jour.</string>
+
+    <!-- Promo feedback fixes -->
+    <string name="referral_applied_toast">Code promo appliqué avec succès !</string>
+    <string name="referral_error_invalid_code">Code invalide (minimum 3 caractères).</string>
+
+    <!-- Settings & User Configuration -->
+    <string name="settings_title">Paramètres &amp; Sécurité</string>
+    <string name="settings_section_appearance">Apparence</string>
+    <string name="settings_theme_label">Thème de l\'application</string>
+    <string name="theme_system">Système</string>
+    <string name="theme_light">Clair</string>
+    <string name="theme_dark">Sombre</string>
+    <string name="settings_section_region">Région &amp; devise</string>
+    <string name="settings_country_label">Pays &amp; indicatif</string>
+    <string name="settings_currency_label">Devise affichée</string>
+    <string name="settings_section_security">Sécurité &amp; confidentialité</string>
+    <string name="settings_hide_balances">Masquer les soldes</string>
+    <string name="settings_hide_balances_desc">Remplace les montants par •••••• à l\'écran.</string>
+    <string name="settings_confirm_withdraw">Confirmer chaque retrait</string>
+    <string name="settings_confirm_withdraw_desc">Affiche une validation avant tout retrait simulé.</string>
+    <string name="settings_pin_title">Code PIN de sécurité (4 chiffres)</string>
+    <string name="settings_pin_active">Activé (chiffré localement)</string>
+    <string name="settings_pin_inactive">Désactivé</string>
+    <string name="settings_pin_enable">Activer</string>
+    <string name="settings_pin_change">Modifier</string>
+    <string name="settings_pin_disable">Désactiver</string>
+    <string name="settings_pin_lock_now">Verrouiller maintenant</string>
+    <string name="settings_section_responsible">Jeu responsable (18+)</string>
+    <string name="settings_daily_limit_label">Limite quotidienne de mise (test)</string>
+    <string name="settings_daily_limit_none">Aucune limite</string>
+    <string name="settings_daily_limit_progress">Mises du jour : %1$s / %2$s</string>
+    <string name="error_daily_limit_exceeded">Limite quotidienne atteinte (%1$s). Ajustez-la dans Paramètres si besoin.</string>
+    <string name="settings_section_data">Données locales</string>
+    <string name="settings_reset_demo">Réinitialiser la simulation</string>
+    <string name="settings_reset_confirm_title">Réinitialiser les données de test ?</string>
+    <string name="settings_reset_confirm_body">Les soldes fictifs, l\'historique des paris et les opérations seront remis à zéro. Votre confirmation 18+ reste conservée.</string>
+    <string name="settings_reset_done_toast">Simulation réinitialisée.</string>
+    <string name="settings_open_btn">Paramètres &amp; Sécurité</string>
+
+    <!-- PIN Lock Screen -->
+    <string name="pin_unlock_title">Application verrouillée</string>
+    <string name="pin_unlock_subtitle">Entrez votre code PIN à 4 chiffres pour continuer.</string>
+    <string name="pin_setup_title">Créer un code PIN</string>
+    <string name="pin_setup_subtitle">Choisissez 4 chiffres pour protéger l\'accès à Mon Bet.</string>
+    <string name="pin_confirm_title">Confirmer le code PIN</string>
+    <string name="pin_confirm_subtitle">Saisissez à nouveau les 4 mêmes chiffres.</string>
+    <string name="pin_disable_title">Désactiver le code PIN</string>
+    <string name="pin_disable_subtitle">Saisissez votre code PIN actuel pour confirmer.</string>
+    <string name="pin_withdraw_title">Valider le retrait (sim.)</string>
+    <string name="pin_withdraw_subtitle">Entrez votre code PIN pour autoriser ce retrait fictif.</string>
+    <string name="pin_error_wrong">Code PIN incorrect. (%1$d essai(s) restant(s))</string>
+    <string name="pin_error_mismatch">Les deux codes PIN ne correspondent pas.</string>
+    <string name="pin_error_locked">Trop d\'essais. Réessayez dans %1$d s.</string>
+    <string name="pin_saved_toast">Code PIN activé.</string>
+    <string name="pin_disabled_toast">Code PIN désactivé.</string>
+    <string name="pin_cancel">Annuler</string>
+
+    <!-- Withdrawal Confirmation Dialog -->
+    <string name="withdraw_confirm_title">Confirmer le retrait (test)</string>
+    <string name="withdraw_confirm_body">Voulez-vous simuler un retrait de %1$s via %2$s ?</string>
+
+    <!-- Games safety -->
+    <string name="crash_refund_toast">Partie interrompue : mise fictive remboursée.</string>
+
+    <!-- Worldwide Regions & Leagues -->
+    <string name="region_all">Monde</string>
+    <string name="region_africa">Afrique</string>
+    <string name="region_europe">Europe</string>
+    <string name="region_americas">Amériques</string>
+    <string name="region_asia_oceania">Asie/Océanie</string>
+    <string name="search_matches_placeholder">Rechercher équipe, ligue, pays (ex: Premier League, NBA, Japon…)</string>
+    <string name="cd_clear_search">Effacer la recherche</string>
+
+    <string name="league_epl">Premier League • Angleterre</string>
+    <string name="league_laliga">La Liga • Espagne</string>
+    <string name="league_serie_a">Serie A • Italie</string>
+    <string name="league_ligue_1">Ligue 1 • France</string>
+    <string name="league_bundesliga">Bundesliga • Allemagne</string>
+    <string name="league_primeira">Liga Portugal • Portugal</string>
+    <string name="league_mls">MLS • États-Unis</string>
+    <string name="league_brasileirao">Brasileirão • Brésil</string>
+    <string name="league_libertadores">Copa Libertadores • Amérique du Sud</string>
+    <string name="league_liga_mx">Liga MX • Mexique</string>
+    <string name="league_argentina">Liga Profesional • Argentine</string>
+    <string name="league_jleague">J1 League • Japon</string>
+    <string name="league_saudi_pro">Pro League • Arabie Saoudite</string>
+    <string name="league_aleague">A-League • Australie</string>
+    <string name="league_kleague">K League • Corée du Sud</string>
+    <string name="league_nigeria_foot">NPFL • Nigeria</string>
+    <string name="league_egypt_foot">Premier League • Égypte</string>
+    <string name="league_sa_foot">PSL • Afrique du Sud</string>
+    <string name="league_nba">NBA • États-Unis</string>
+    <string name="league_euroleague_basket">EuroLeague Basket • Europe</string>
+    <string name="league_nhl">NHL • Amérique du Nord</string>
+    <string name="league_six_nations">Tournoi Européen Rugby</string>
+    <string name="league_nrl">NRL Rugby • Australie</string>
+    <string name="league_atp_asia">ATP Tour • Asie</string>
+    <string name="league_svleague_volley">V.League Volley • Japon</string>
+
+    <!-- Multi-Bookmaker Odds Comparison -->
+    <string name="action_compare_odds">Comparer (%1$d sites)</string>
+    <string name="odds_comp_title">Comparateur multi-sites</string>
+    <string name="odds_comp_subtitle">Cotes 1 / N / 2 relevées selon les plateformes. Touchez une cote pour l\'ajouter au bulletin.</string>
+    <string name="odds_comp_source_live">Flux réel en direct • The Odds API (%1$d sites)</string>
+    <string name="odds_comp_source_sim">Mode test local — Ajoutez ODDS_API_KEY dans Secrets pour les cotes réelles de chaque site.</string>
+    <string name="odds_comp_col_site">Site / Flux</string>
+    <string name="odds_comp_best_badge">Meilleure</string>
+    <string name="odds_comp_margin">Marge %1$s%%</string>
+    <string name="odds_comp_avg_row">Moyenne marché</string>
+    <string name="odds_comp_no_draw">Pas de N</string>
+    <string name="odds_api_title">Flux mondial des cotes (The Odds API)</string>
+    <string name="odds_api_not_configured">Non configuré — Catalogue mondial simulé actif</string>
+    <string name="odds_api_loading">Synchronisation des matchs mondiaux…</string>
+    <string name="odds_api_connected">En ligne : %1$d matchs mondiaux (%2$d sites)</string>
+    <string name="odds_api_quota">Requêtes restantes : %1$s</string>
+    <string name="odds_api_btn_sync">Actualiser les cotes mondiales</string>
+    <string name="odds_api_synced_toast">%1$d matchs mondiaux synchronisés !</string>
+    <string name="odds_api_body">Pour recevoir les vrais matchs du monde entier et les cotes réelles de tous les sites (EU, UK, US, AU), configurez ODDS_API_KEY dans le panneau Secrets d\'AI Studio.</string>
+    <string name="odds_api_banner_live">Monde entier • Flux réel (%1$d matchs)</string>
+    <string name="odds_api_banner_sim">Monde entier • Test (%1$d matchs, %2$d continents)</string>
+
+    <!-- Footer -->
+    <string name="footer_legal">© 2026 MON BET — Prototype de démonstration indépendant. Strictement interdit aux moins de 18 ans. Jouez de manière responsable.</string>
+</resources>

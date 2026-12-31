@@ -1,0 +1,6 @@
+{
+  "name": "Mon Bet",
+  "description": "Prototype de paris sportifs fictifs en mode test (CDF/USD) avec bulletin combiné et calcul de gain.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
